@@ -118,6 +118,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "ks_klimat_kh.middleware.PermissionsPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -127,6 +128,15 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Limit referrer data sent to other origins while preserving full same-origin
+# referrers for analytics and debugging. Disable browser capabilities the site
+# does not use, reducing the impact of an injected third-party resource.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+PERMISSIONS_POLICY = (
+    "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), "
+    "magnetometer=(), microphone=(), payment=(), usb=()"
+)
 
 ROOT_URLCONF = "ks_klimat_kh.urls"
 
@@ -198,8 +208,6 @@ USE_TZ = True
 
 
 STATIC_URL = "/static/"
-
-STATICFILES_DIRS = [os.path.join(BASE_DIR, app, "static") for app in APPS]
 
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STORAGES = {
@@ -291,6 +299,7 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_ADMIN_CHAT_IDS = env_list("TELEGRAM_ADMIN_CHAT_IDS", [])
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
 TELEGRAM_WEBHOOK_MAX_BYTES = env_int("TELEGRAM_WEBHOOK_MAX_BYTES", 65536)
+NOTIFICATION_OUTBOX_LEASE_SECONDS = env_int("NOTIFICATION_OUTBOX_LEASE_SECONDS", 300)
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", "True")
