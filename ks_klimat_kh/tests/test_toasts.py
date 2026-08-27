@@ -70,7 +70,7 @@ class ToastMessageIntegrationTests(TestCase):
     @patch("catalog.views.notify_conditioner_order")
     def test_order_success_message_is_rendered_as_toast_after_redirect(self, _notify):
         response = self.client.post(
-            reverse("conditioner_detail", args=[self.conditioner.id]),
+            reverse("conditioner_detail", kwargs={"slug": self.conditioner.slug}),
             {
                 "name": "Іван",
                 "phone": "+380501112233",

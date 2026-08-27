@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from catalog.models import CatalogProduct, CatalogProductPrice, Company, Review
 from ks_klimat_kh.models import NotificationOutbox, TelegramUpdate
-from ks_klimat_kh.seo import product_schema
+from ks_klimat_kh.seo import breadcrumb_schema, product_schema
 from ks_klimat_kh.views import server_error
 
 
@@ -92,7 +92,7 @@ class OrderAndRateLimitHardeningTests(TestCase):
     def test_product_without_colors_can_be_ordered(self):
         product = create_product("No Color AC")
         response = self.client.post(
-            reverse("conditioner_detail", args=[product.id]),
+            reverse("conditioner_detail", kwargs={"slug": product.slug}),
             {
                 "name": "Ivan",
                 "phone": "+380501112233",
@@ -152,8 +152,7 @@ class TelegramWebhookHardeningTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    @patch("ks_klimat_kh.telegram_bot.send_message")
-    def test_duplicate_update_is_ignored(self, mock_send):
+    def test_duplicate_update_is_ignored(self):
         payload = {
             "update_id": 42,
             "message": {
@@ -166,16 +165,50 @@ class TelegramWebhookHardeningTests(TestCase):
         self.client.post(url, data=payload, content_type="application/json")
         self.client.post(url, data=payload, content_type="application/json")
         self.assertEqual(TelegramUpdate.objects.filter(update_id=42).count(), 1)
-        self.assertEqual(mock_send.call_count, 1)
+        self.assertEqual(NotificationOutbox.objects.filter(deduplication_key="telegram-reply:42").count(), 1)
 
 
 class SeoHardeningTests(TestCase):
+    def test_breadcrumb_schema_uses_absolute_urls_and_positions(self):
+        request = RequestFactory().get("/catalog/test-product/")
+        request.get_host = lambda: "testserver"
+
+        data = json.loads(breadcrumb_schema(request, [("Головна", "/service/home/"), ("Товар", request.path)]))
+
+        self.assertEqual(data["@type"], "BreadcrumbList")
+        self.assertEqual(data["itemListElement"][0]["position"], 1)
+        self.assertEqual(data["itemListElement"][1]["item"], "http://testserver/catalog/test-product/")
+
+    def test_product_slug_url_is_canonical(self):
+        product = create_product("Canonical AC")
+
+        response = self.client.get(reverse("conditioner_detail", kwargs={"slug": product.slug}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'<link rel="canonical" href="http://testserver/catalog/{product.slug}/">')
+
+    def test_legacy_numeric_product_url_redirects_permanently(self):
+        product = create_product("Legacy URL AC")
+
+        response = self.client.get(reverse("conditioner_detail_legacy", args=[product.id]))
+
+        self.assertRedirects(
+            response,
+            reverse("conditioner_detail", kwargs={"slug": product.slug}),
+            status_code=301,
+            fetch_redirect_response=False,
+        )
+
     def test_json_ld_omits_offer_without_price(self):
         product = create_product("No Price AC")
-        request = RequestFactory().get(reverse("conditioner_detail", args=[product.id]))
+        request = RequestFactory().get(reverse("conditioner_detail", kwargs={"slug": product.slug}))
         request.get_host = lambda: "testserver"
         data = json.loads(product_schema(request, product, Review.objects.none()))
         self.assertNotIn("offers", data)
+        self.assertNotIn("image", data)
+        self.assertEqual(data["url"], f"http://testserver/catalog/{product.slug}/")
+        self.assertEqual(data["sku"], product.source_key)
+        self.assertEqual(data["model"], product.model)
 
     def test_json_ld_includes_offer_with_price(self):
         product = create_product("Priced AC")
@@ -187,7 +220,7 @@ class SeoHardeningTests(TestCase):
             source_sheet="test",
             source_row=1,
         )
-        request = RequestFactory().get(reverse("conditioner_detail", args=[product.id]))
+        request = RequestFactory().get(reverse("conditioner_detail", kwargs={"slug": product.slug}))
         request.get_host = lambda: "testserver"
         data = json.loads(product_schema(request, product, Review.objects.none()))
         self.assertEqual(data["offers"]["price"], "1000.00")

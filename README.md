@@ -4,9 +4,11 @@ Django-based product catalog and service ordering platform with Telegram notific
 
 ## Features
 
-- Product catalog with filters, comparison, product detail pages, reviews, ratings, and JSON-LD.
+- Product catalog with filters, comparison, canonical slug URLs, reviews, ratings, and JSON-LD.
 - Conditioner, home, and service order forms.
-- Database-backed Telegram notification outbox with retryable delivery.
+- Database-backed Telegram notification outbox with retryable, lease-protected delivery.
+- Fast asynchronous Telegram webhook replies through the same outbox.
+- Customer Telegram menu with `/start`, `/help`, consultation, and model-selection actions.
 - Reminder scheduler for unaccepted orders and post-completion service reminders.
 - Google OAuth through `django-allauth`.
 - Sitemap, robots.txt, canonical metadata, Open Graph, and custom error pages.
@@ -77,7 +79,7 @@ Existing completed orders are backfilled with `completed_at = updated_at`. Exist
 
 ```powershell
 .\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py test
+.\venv\Scripts\python.exe manage.py test --settings=ks_klimat_kh.test_settings
 .\venv\Scripts\python.exe manage.py collectstatic --noinput
 .\venv\Scripts\ruff.exe check .
 .\venv\Scripts\ruff.exe format --check .
@@ -94,6 +96,8 @@ git diff --check
 - Static assets: `python manage.py collectstatic --noinput`
 - Health check: `/healthz/` checks only the Django web process.
 
+The Django admin includes localized order workflows, "assign to me" actions, SLA-oriented filters, and an immutable status-change audit log.
+
 ## Deployment Overview
 
 1. Provision PostgreSQL and Redis.
@@ -109,13 +113,14 @@ git diff --check
 ## Security Notes
 
 - Production fails closed for missing `SECRET_KEY`, empty `ALLOWED_HOSTS`, invalid `SITE_URL`, and missing Redis when rate limiting is enabled.
-- Telegram webhook supports `X-Telegram-Bot-Api-Secret-Token` and duplicate `update_id` protection.
+- Telegram webhook supports `X-Telegram-Bot-Api-Secret-Token`, duplicate `update_id` protection, and asynchronous replies.
 - Telegram delivery errors do not block order creation and are retried through the outbox.
+- Crashed workers cannot strand notifications indefinitely; expired delivery leases are reclaimed.
 - Rate limiting uses authenticated user keys or client IP and only trusts forwarded headers when explicitly enabled.
 
 ## SEO
 
-The project provides robots.txt, sitemap.xml, canonical URLs, Open Graph tags, and safe JSON-LD. Product offers are emitted only when price and currency are available. Out-of-stock public products remain indexable with accurate availability metadata unless business requirements change.
+The project provides robots.txt, sitemap.xml, canonical slug URLs, permanent redirects from legacy numeric URLs, Open Graph tags, and safe JSON-LD. Product offers are emitted only when price and currency are available. Out-of-stock public products remain indexable with accurate availability metadata unless business requirements change.
 
 ## Screenshots
 
@@ -132,3 +137,4 @@ No verified screenshots are committed yet. Repository owner checklist:
 - Local development remains SQLite-based.
 - Production media persistence requires external object storage or a persistent disk decision.
 - Legacy duplicate reviews are preserved but excluded from active rating/display through `is_superseded`.
+- Service order items retain name/price snapshots so later catalog edits do not rewrite order history.

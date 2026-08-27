@@ -34,15 +34,14 @@
 
 - Global `python manage.py ...` failed because Django was not installed globally.
 - Repository venv baseline passed `check`, `makemigrations --check --dry-run`, `test`, and `collectstatic`.
-- `collectstatic` reports duplicate static destination warnings from multiple app static directories.
+- Static discovery previously reported duplicate destinations; redundant app directories have been removed from `STATICFILES_DIRS`.
 - Ruff/Bandit/pip-audit/coverage were not configured before this branch.
 
 ## Remaining Backlog
 
-- P1: normalized `ServiceOrder` service items and structured service pricing.
-- P1: deeper ORM/query-count regression tests for product price/image selection.
-- P2: canonical slug routes with permanent redirects from numeric product URLs.
-- P2: full modal focus trap and broader accessibility pass.
+- P1: structured numeric service pricing; order items and price snapshots are now normalized.
+- P1: deeper query-count regression tests for product image selection; primary offer lookup is now covered.
+- P2: broader accessibility pass beyond the completed form labels, FAQ controls, and modal focus trap.
 - P2: privacy policy factual update and legal review.
 - P2: image loading/performance audit and post-deployment Lighthouse checklist.
 - P3: real screenshots and repository About settings in GitHub UI.
@@ -55,12 +54,12 @@ Executed with `.\venv\Scripts\python.exe` / repo virtualenv:
 - `python manage.py makemigrations --check --dry-run`: passed.
 - `python manage.py migrate`: passed, no pending migrations.
 - Fresh temporary SQLite migration from zero: passed.
-- `python manage.py test`: passed, 39 tests.
-- `python manage.py collectstatic --noinput`: passed; duplicate static destination warnings remain from existing static layout.
+- `python manage.py test --settings=ks_klimat_kh.test_settings`: passed, 71 tests.
+- `python manage.py collectstatic --noinput`: passed without duplicate static destination warnings.
 - `ruff check .`: passed.
 - `ruff format --check .`: passed.
 - `bandit -r catalog service ks_klimat_kh company_info -x migrations,tests`: passed.
 - `pip-audit -r requirements.txt`: passed, no known vulnerabilities.
-- `coverage run manage.py test && coverage report`: passed, total coverage 82%.
+- `coverage run manage.py test --settings=ks_klimat_kh.test_settings && coverage report`: passed, total coverage 86%.
 - `git diff --check`: passed.
 - `python manage.py check --deploy`: passed cleanly when `SECURE_HSTS_INCLUDE_SUBDOMAINS=True` and `SECURE_HSTS_PRELOAD=True`; with defaults it exits 0 but reports the expected opt-in HSTS warnings.
