@@ -10,6 +10,7 @@ from ks_klimat_kh.order_status import (
     ORDER_STATUS_DONE,
     ORDER_STATUS_IN_PROGRESS,
     ORDER_STATUS_NEW,
+    record_status_event,
     transition_queryset,
 )
 
@@ -22,13 +23,13 @@ STATUS_BADGE_CLASS = {
 
 
 class AssignmentFilter(admin.SimpleListFilter):
-    title = "Assignment"
+    title = "Призначення"
     parameter_name = "assignment"
 
     def lookups(self, request, model_admin):
         return [
-            ("unassigned", "Unassigned"),
-            ("mine", "Assigned to me"),
+            ("unassigned", "Без менеджера"),
+            ("mine", "Призначені мені"),
         ]
 
     def queryset(self, request, queryset):
@@ -40,13 +41,13 @@ class AssignmentFilter(admin.SimpleListFilter):
 
 
 class FreshnessFilter(admin.SimpleListFilter):
-    title = "Freshness"
+    title = "Актуальність"
     parameter_name = "freshness"
 
     def lookups(self, request, model_admin):
         return [
-            ("today", "New today"),
-            ("stale", "Stale > 24h"),
+            ("today", "Нові сьогодні"),
+            ("stale", "Без руху понад 24 год"),
         ]
 
     def queryset(self, request, queryset):
@@ -73,42 +74,67 @@ class OrderWorkflowAdminMixin:
         "service_reminder_12m_sent_at",
         "completed_at",
     )
-    actions = ("mark_new", "mark_in_progress", "mark_done", "mark_cancelled")
+    actions = ("assign_to_me", "mark_new", "mark_in_progress", "mark_done", "mark_cancelled")
 
-    @admin.display(description="Status", ordering="status")
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change and obj.pk:
+            previous_status = type(obj).objects.filter(pk=obj.pk).values_list("status", flat=True).first()
+        super().save_model(request, obj, form, change)
+        if previous_status is not None:
+            record_status_event(
+                obj,
+                previous_status,
+                obj.status,
+                actor=request.user,
+                source="admin_edit",
+            )
+
+    @admin.display(description="Статус", ordering="status")
     def status_badge(self, obj):
         css_class = STATUS_BADGE_CLASS.get(obj.status, "status-new")
         return format_html('<span class="status-badge {}">{}</span>', css_class, obj.get_status_display())
 
-    @admin.display(description="Phone", ordering="phone")
+    @admin.display(description="Телефон", ordering="phone")
     def phone_link(self, obj):
         return format_html('<a href="tel:{0}">{0}</a>', obj.phone)
 
-    @admin.display(description="Age", ordering="created_at")
+    @admin.display(description="Вік заявки", ordering="created_at")
     def age_display(self, obj):
         delta = timezone.now() - obj.created_at
         total_minutes = int(delta.total_seconds() // 60)
         hours, minutes = divmod(total_minutes, 60)
         if hours:
-            return f"{hours}h {minutes}m"
-        return f"{minutes}m"
+            return f"{hours} год {minutes} хв"
+        return f"{minutes} хв"
 
-    @admin.action(description="Set status: New")
+    @admin.action(description="Взяти вибрані заявки в роботу")
+    def assign_to_me(self, request, queryset):
+        updated = transition_queryset(
+            queryset,
+            ORDER_STATUS_IN_PROGRESS,
+            manager=request.user,
+            actor=request.user,
+            source="admin_action",
+        )
+        self.message_user(request, f"Призначено вам заявок: {updated}.")
+
+    @admin.action(description="Змінити статус на «Нова»")
     def mark_new(self, request, queryset):
-        updated = transition_queryset(queryset, ORDER_STATUS_NEW)
-        self.message_user(request, f"Updated {updated} item(s).")
+        updated = transition_queryset(queryset, ORDER_STATUS_NEW, actor=request.user, source="admin_action")
+        self.message_user(request, f"Оновлено заявок: {updated}.")
 
-    @admin.action(description="Set status: In progress")
+    @admin.action(description="Змінити статус на «У роботі»")
     def mark_in_progress(self, request, queryset):
-        updated = transition_queryset(queryset, ORDER_STATUS_IN_PROGRESS)
-        self.message_user(request, f"Updated {updated} item(s).")
+        updated = transition_queryset(queryset, ORDER_STATUS_IN_PROGRESS, actor=request.user, source="admin_action")
+        self.message_user(request, f"Оновлено заявок: {updated}.")
 
-    @admin.action(description="Set status: Done")
+    @admin.action(description="Змінити статус на «Завершена»")
     def mark_done(self, request, queryset):
-        updated = transition_queryset(queryset, ORDER_STATUS_DONE)
-        self.message_user(request, f"Updated {updated} item(s).")
+        updated = transition_queryset(queryset, ORDER_STATUS_DONE, actor=request.user, source="admin_action")
+        self.message_user(request, f"Оновлено заявок: {updated}.")
 
-    @admin.action(description="Set status: Cancelled")
+    @admin.action(description="Змінити статус на «Скасована»")
     def mark_cancelled(self, request, queryset):
-        updated = transition_queryset(queryset, ORDER_STATUS_CANCELLED)
-        self.message_user(request, f"Updated {updated} item(s).")
+        updated = transition_queryset(queryset, ORDER_STATUS_CANCELLED, actor=request.user, source="admin_action")
+        self.message_user(request, f"Оновлено заявок: {updated}.")

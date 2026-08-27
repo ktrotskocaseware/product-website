@@ -1,27 +1,52 @@
+from django.db import transaction
+
 ORDER_STATUS_NEW = "new"
 ORDER_STATUS_IN_PROGRESS = "in_progress"
 ORDER_STATUS_DONE = "done"
 ORDER_STATUS_CANCELLED = "cancelled"
 
 ORDER_STATUS_CHOICES = [
-    (ORDER_STATUS_NEW, "New"),
-    (ORDER_STATUS_IN_PROGRESS, "In progress"),
-    (ORDER_STATUS_DONE, "Done"),
-    (ORDER_STATUS_CANCELLED, "Cancelled"),
+    (ORDER_STATUS_NEW, "Нова"),
+    (ORDER_STATUS_IN_PROGRESS, "У роботі"),
+    (ORDER_STATUS_DONE, "Завершена"),
+    (ORDER_STATUS_CANCELLED, "Скасована"),
 ]
 
 
-def transition_order(order, status, manager=None):
+def order_type_for(order):
+    return order._meta.label_lower
+
+
+def record_status_event(order, previous_status, new_status, *, actor=None, source="system"):
+    if previous_status == new_status:
+        return None
+
+    from ks_klimat_kh.models import OrderStatusEvent
+
+    return OrderStatusEvent.objects.create(
+        order_type=order_type_for(order),
+        order_id=order.pk,
+        previous_status=previous_status,
+        new_status=new_status,
+        actor=actor if getattr(actor, "is_authenticated", False) else None,
+        source=source,
+    )
+
+
+@transaction.atomic
+def transition_order(order, status, manager=None, *, actor=None, source="system"):
+    previous_status = order.status
     order.status = status
     if manager is not None:
         order.manager = manager
     order.save()
+    record_status_event(order, previous_status, status, actor=actor, source=source)
     return order
 
 
-def transition_queryset(queryset, status):
+def transition_queryset(queryset, status, manager=None, *, actor=None, source="system"):
     count = 0
     for order in queryset.iterator():
-        transition_order(order, status)
+        transition_order(order, status, manager=manager, actor=actor, source=source)
         count += 1
     return count

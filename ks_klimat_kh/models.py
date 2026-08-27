@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -22,6 +23,8 @@ class NotificationOutbox(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     attempt_count = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    lease_token = models.UUIDField(null=True, blank=True, editable=False)
     last_error = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -31,29 +34,66 @@ class NotificationOutbox(models.Model):
         ordering = ("created_at",)
         indexes = [
             models.Index(fields=("status", "next_attempt_at")),
+            models.Index(fields=("status", "lease_expires_at")),
         ]
 
     def mark_sent(self):
-        self.status = self.STATUS_SENT
-        self.sent_at = timezone.now()
-        self.last_error = ""
-        self.save(update_fields=["status", "sent_at", "last_error", "updated_at"])
+        now = timezone.now()
+        updated = (
+            type(self)
+            .objects.filter(
+                pk=self.pk,
+                status=self.STATUS_PROCESSING,
+                lease_token=self.lease_token,
+            )
+            .update(
+                status=self.STATUS_SENT,
+                sent_at=now,
+                last_error="",
+                lease_expires_at=None,
+                lease_token=None,
+                updated_at=now,
+            )
+        )
+        if updated:
+            self.status = self.STATUS_SENT
+            self.sent_at = now
+            self.last_error = ""
+            self.lease_expires_at = None
+            self.lease_token = None
+        return bool(updated)
 
     def mark_failed(self, message):
-        self.attempt_count += 1
-        delay = min(60 * (2 ** max(self.attempt_count - 1, 0)), 3600)
-        self.status = self.STATUS_PENDING
-        self.next_attempt_at = timezone.now() + timedelta(seconds=delay)
-        self.last_error = str(message)[:1000]
-        self.save(
-            update_fields=[
-                "attempt_count",
-                "status",
-                "next_attempt_at",
-                "last_error",
-                "updated_at",
-            ]
+        attempt_count = self.attempt_count + 1
+        delay = min(60 * (2 ** max(attempt_count - 1, 0)), 3600)
+        now = timezone.now()
+        next_attempt_at = now + timedelta(seconds=delay)
+        last_error = str(message)[:1000]
+        updated = (
+            type(self)
+            .objects.filter(
+                pk=self.pk,
+                status=self.STATUS_PROCESSING,
+                lease_token=self.lease_token,
+            )
+            .update(
+                attempt_count=attempt_count,
+                status=self.STATUS_PENDING,
+                next_attempt_at=next_attempt_at,
+                last_error=last_error,
+                lease_expires_at=None,
+                lease_token=None,
+                updated_at=now,
+            )
         )
+        if updated:
+            self.attempt_count = attempt_count
+            self.status = self.STATUS_PENDING
+            self.next_attempt_at = next_attempt_at
+            self.last_error = last_error
+            self.lease_expires_at = None
+            self.lease_token = None
+        return bool(updated)
 
     def __str__(self):
         return f"{self.event_type}: {self.deduplication_key}"
@@ -68,3 +108,28 @@ class TelegramUpdate(models.Model):
 
     def __str__(self):
         return str(self.update_id)
+
+
+class OrderStatusEvent(models.Model):
+    """Immutable audit record for status changes across all order models."""
+
+    order_type = models.CharField(max_length=100, db_index=True)
+    order_id = models.PositiveBigIntegerField(db_index=True)
+    previous_status = models.CharField(max_length=20)
+    new_status = models.CharField(max_length=20)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="order_status_events",
+    )
+    source = models.CharField(max_length=50, default="system", db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [models.Index(fields=("order_type", "order_id", "created_at"))]
+
+    def __str__(self):
+        return f"{self.order_type} #{self.order_id}: {self.previous_status} → {self.new_status}"
