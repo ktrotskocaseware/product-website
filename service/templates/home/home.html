@@ -35,17 +35,21 @@
     </div>
 
     <button class="cta-button" id="show-popup-button">Замовити послугу</button>
-    <div id="popup-container" class="popup {% if form.errors %}is-open{% endif %}" role="dialog" aria-modal="true">
+    <div id="popup-container" class="popup {% if form.errors %}is-open{% endif %}" role="dialog" aria-modal="true" aria-labelledby="home-order-title">
         <div class="popup-content">
             <form method="post" action="{% url 'home' %}" id="order-form">
                 {% csrf_token %}
+                <h2 id="home-order-title">Замовити послугу</h2>
                 {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1">Перевірте поля форми.</div>{% endif %}
                 {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
-                <input type="text" name="name" id="name" placeholder="Ваше ім'я" class="input-field" value="{{ form.name.value|default:'' }}" required>
+                <label for="name">Ваше ім'я</label>
+                <input type="text" name="name" id="name" autocomplete="name" class="input-field" value="{{ form.name.value|default:'' }}" required>
                 {% if form.name.errors %}<div class="form-errors">{{ form.name.errors }}</div>{% endif %}
-                <input type="text" name="phone" id="phone" placeholder="Ваш номер телефону" class="input-field" value="{{ form.phone.value|default:'' }}" required>
+                <label for="phone">Номер телефону</label>
+                <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel" class="input-field" value="{{ form.phone.value|default:'' }}" required>
                 {% if form.phone.errors %}<div class="form-errors">{{ form.phone.errors }}</div>{% endif %}
                 <fieldset class="form-fieldset">
+                    <legend>Тип приміщення</legend>
                     <label class="radio-label">
                         <input type="radio" name="option" value="Квартира" {% if form.option.value == 'Квартира' %}checked{% endif %} required>
                         <span>Квартира</span>
@@ -71,27 +75,27 @@
 
 <div class="cleaning-list">
     <div class="cleaning-item item-1">
-        <img src="{{ MEDIA_URL }}home/photo_6.png" alt="Конденсація" width="60px" loading="lazy" decoding="async">
+        <img src="{{ MEDIA_URL }}home/photo_6.png" alt="Конденсація" width="512" height="512" loading="lazy" decoding="async">
         <p>У вас почала текти вода з кондиціонера</p>
     </div>
 
     <div class="cleaning-item item-2">
-        <img src="{{ MEDIA_URL }}home/photo_1.png" alt="Немає гріючого / охолоджуючого повітря" width="60px" loading="lazy" decoding="async">
+        <img src="{{ MEDIA_URL }}home/photo_1.png" alt="Немає гріючого / охолоджуючого повітря" width="452" height="327" loading="lazy" decoding="async">
         <p>Прилад не гріє і не охолоджує, як раніше</p>
     </div>
 
     <div class="cleaning-item item-3">
-        <img src="{{ MEDIA_URL }}home/photo_2.png" alt="Неприємний запах" width="60px" loading="lazy" decoding="async">
+        <img src="{{ MEDIA_URL }}home/photo_2.png" alt="Неприємний запах" width="354" height="372" loading="lazy" decoding="async">
         <p>Під час роботи в приміщенні з'являється неприємний запах</p>
     </div>
 
     <div class="cleaning-item item-5">
-        <img src="{{ MEDIA_URL }}home/photo_4.png" alt="Немає чищення протягом року" width="60px" loading="lazy" decoding="async">
+        <img src="{{ MEDIA_URL }}home/photo_4.png" alt="Немає чищення протягом року" width="351" height="366" loading="lazy" decoding="async">
         <p>Ви не проводили комплексне чищення понад рік</p>
     </div>
 
     <div class="cleaning-item item-6">
-        <img src="{{ MEDIA_URL }}home/photo_5.png" alt="Килим та домашні тварини" width="60px" loading="lazy" decoding="async">
+        <img src="{{ MEDIA_URL }}home/photo_5.png" alt="Килим та домашні тварини" width="463" height="460" loading="lazy" decoding="async">
         <p>У вас килимове покриття і домашні тварини</p>
     </div>
 </div>
@@ -265,24 +269,24 @@
 
 <div class="basic-container">
     <div class="faq-item">
-        <h3>Стіни та шпалери брудняться?</h3>
-        <p>Ні. Наш майстер працює бережно з використанням сервісного чохла (капюшона), ваша кімната залишиться сухою та чистою після миття кондиціонера</p>
+        <h3><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">Стіни та шпалери брудняться?</button></h3>
+        <p id="faq-answer-1" hidden>Ні. Наш майстер працює бережно з використанням сервісного чохла (капюшона), ваша кімната залишиться сухою та чистою після миття кондиціонера</p>
     </div>
     <div class="faq-item">
-        <h3>Скільки часу займає чищення?</h3>
-        <p>45-60 хвилин залежно від міри забруднення вашого кондиціонера</p>
+        <h3><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">Скільки часу займає чищення?</button></h3>
+        <p id="faq-answer-2" hidden>45-60 хвилин залежно від міри забруднення вашого кондиціонера</p>
     </div>
     <div class="faq-item">
-        <h3>Як ви миєте зовнішній блок?</h3>
-        <p>Зовнішній блок вимивається водою під високим тиском за допомогою професійної мийки Bosch</p>
+        <h3><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-3">Як ви миєте зовнішній блок?</button></h3>
+        <p id="faq-answer-3" hidden>Зовнішній блок вимивається водою під високим тиском за допомогою професійної мийки Bosch</p>
     </div>
     <div class="faq-item">
-        <h3>Кондиціонер взагалі не холодить/обігріває. Що робити?</h3>
-        <p>Наш майстер приїде до вас на діагностику і подивиться, що можна зробити для його стабільної роботи та полагодить його</p>
+        <h3><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">Кондиціонер взагалі не холодить/обігріває. Що робити?</button></h3>
+        <p id="faq-answer-4" hidden>Наш майстер приїде до вас на діагностику і подивиться, що можна зробити для його стабільної роботи та полагодить його</p>
     </div>
     <div class="faq-item">
-        <h3>Ви продаєте Кондиціонери?</h3>
-        <p>Так, так само, у нас ви можете придбати Кондиціонери з Гарантією від 2-х років і нижче цін у звичайному магазині. Ми беремо техніку безпосередньо від постачальників</p>
+        <h3><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-5">Ви продаєте кондиціонери?</button></h3>
+        <p id="faq-answer-5" hidden>Так, так само, у нас ви можете придбати кондиціонери з гарантією від 2-х років і нижче цін у звичайному магазині. Ми беремо техніку безпосередньо від постачальників</p>
     </div>
 </div>
 {% endblock %}

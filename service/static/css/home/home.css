@@ -479,6 +479,10 @@
 
 /* Стилі для .faq-item */
 .faq-item h3 {
+    margin: 0;
+}
+
+.faq-question {
     font-size: 22px;
     font-weight: bold;
     cursor: pointer;
@@ -487,17 +491,21 @@
     align-items: center;
     gap: 12px;
     padding: 10px 0;
-    margin: 0;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
     text-align: left;
 }
 
-.faq-item h3::after {
+.faq-question::after {
     content: '+';
     transition: transform 0.3s;
     align-self: start;
 }
 
-.faq-item.active h3::after {
+.faq-question[aria-expanded="true"]::after {
     transform: rotate(45deg);
 }
 
@@ -513,6 +521,12 @@
 
 .faq-item.active p {
     display: block;
+}
+
+.faq-question:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+    border-radius: 4px;
 }
 
 @media (min-width: 901px) {
@@ -583,7 +597,7 @@
         min-height: 220px;
     }
 
-    .faq-item h3 {
+    .faq-question {
         font-size: 18px;
         align-items: flex-start;
     }

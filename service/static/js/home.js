@@ -59,12 +59,15 @@ document.addEventListener("DOMContentLoaded", function () {
     const faqItems = document.querySelectorAll('.faq-item');
 
     faqItems.forEach(faqItem => {
-        const question = faqItem.querySelector('h3');
+        const question = faqItem.querySelector('.faq-question');
         const answer = faqItem.querySelector('p');
 
-        if (question) {
+        if (question && answer) {
             question.addEventListener('click', () => {
-                faqItem.classList.toggle('active');
+                const isExpanded = question.getAttribute('aria-expanded') === 'true';
+                question.setAttribute('aria-expanded', String(!isExpanded));
+                answer.hidden = isExpanded;
+                faqItem.classList.toggle('active', !isExpanded);
             });
         }
     });

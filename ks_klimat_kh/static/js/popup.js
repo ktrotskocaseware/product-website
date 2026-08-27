@@ -3,29 +3,43 @@ document.addEventListener("DOMContentLoaded", () => {
     const extraPopupButtons = document.querySelectorAll("[data-open-order]");
     const popupContainer = document.getElementById("popup-container");
     const closePopupButton = document.getElementById("close-popup-button");
+    let popupTrigger = null;
 
     if (!showPopupButton || !popupContainer || !closePopupButton) {
         return;
     }
 
-    function openPopup() {
-        popupContainer.classList.add("is-open");
-        const target = popupContainer.querySelector(".form-errors[tabindex], .input-field:invalid, .input-field");
-        if (target) {
-            target.focus();
+    function getFocusableElements() {
+        return Array.from(
+            popupContainer.querySelectorAll(
+                'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+        ).filter((element) => element.getClientRects().length > 0);
+    }
+
+    function openPopup(trigger = null) {
+        if (trigger instanceof HTMLElement) {
+            popupTrigger = trigger;
         }
+        popupContainer.classList.add("is-open");
+        popupContainer.setAttribute("aria-hidden", "false");
+        const target = popupContainer.querySelector(".form-errors[tabindex], .input-field:invalid, .input-field");
+        (target || closePopupButton).focus();
     }
 
     function closePopup() {
         popupContainer.classList.remove("is-open");
-        showPopupButton.focus();
+        popupContainer.setAttribute("aria-hidden", "true");
+        if (popupTrigger && document.contains(popupTrigger)) {
+            popupTrigger.focus();
+        }
     }
 
-    showPopupButton.addEventListener("click", openPopup);
+    showPopupButton.addEventListener("click", () => openPopup(showPopupButton));
     extraPopupButtons.forEach((button) => {
         button.addEventListener("click", (event) => {
             event.preventDefault();
-            openPopup();
+            openPopup(button);
         });
     });
     closePopupButton.addEventListener("click", closePopup);
@@ -35,11 +49,36 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && popupContainer.classList.contains("is-open")) {
+        if (!popupContainer.classList.contains("is-open")) {
+            return;
+        }
+
+        if (event.key === "Escape") {
             closePopup();
+            return;
+        }
+
+        if (event.key === "Tab") {
+            const focusableElements = getFocusableElements();
+            if (!focusableElements.length) {
+                event.preventDefault();
+                return;
+            }
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+            if (event.shiftKey && document.activeElement === firstElement) {
+                event.preventDefault();
+                lastElement.focus();
+            } else if (!event.shiftKey && document.activeElement === lastElement) {
+                event.preventDefault();
+                firstElement.focus();
+            }
         }
     });
     if (popupContainer.classList.contains("is-open")) {
         openPopup();
+    } else {
+        popupContainer.setAttribute("aria-hidden", "true");
     }
 });
