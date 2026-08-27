@@ -9,6 +9,8 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOCAL_ENVIRONMENTS = {"local", "development", "dev", "test"}
 DJANGO_ENV = os.getenv("DJANGO_ENV", "local").lower()
+SERVICE_ROLE = os.getenv("SERVICE_ROLE", "monolith").lower()
+MICROSERVICES_ENABLED = os.getenv("MICROSERVICES_ENABLED", "False").lower() in ("1", "true", "yes", "on")
 
 
 def env_bool(name, default="False"):
@@ -138,7 +140,10 @@ PERMISSIONS_POLICY = (
     "magnetometer=(), microphone=(), payment=(), usb=()"
 )
 
-ROOT_URLCONF = "ks_klimat_kh.urls"
+ROOT_URLCONF = {
+    "frontend": "ks_klimat_kh.frontend_urls",
+    "backend": "ks_klimat_kh.backend_urls",
+}.get(SERVICE_ROLE, "ks_klimat_kh.urls")
 
 TEMPLATES = [
     {
@@ -300,6 +305,9 @@ TELEGRAM_ADMIN_CHAT_IDS = env_list("TELEGRAM_ADMIN_CHAT_IDS", [])
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
 TELEGRAM_WEBHOOK_MAX_BYTES = env_int("TELEGRAM_WEBHOOK_MAX_BYTES", 65536)
 NOTIFICATION_OUTBOX_LEASE_SECONDS = env_int("NOTIFICATION_OUTBOX_LEASE_SECONDS", 300)
+INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN", "")
+if MICROSERVICES_ENABLED and SERVICE_ROLE == "backend" and not INTERNAL_SERVICE_TOKEN:
+    raise ImproperlyConfigured("INTERNAL_SERVICE_TOKEN is required for the backend microservice.")
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", "True")

@@ -19,6 +19,27 @@
 - Root URL conf: ks_klimat_kh/urls.py
 - Default route redirects to /service/home/
 
+## Split-service deployment
+
+`docker-compose.yml` provides a safe migration path from the modular monolith:
+
+- `gateway` is the only public container. It routes public pages to `frontend`,
+  `/admin/` to `backend`, and Telegram webhooks to `telegram_bot`.
+- `frontend` serves the existing server-rendered customer experience. It is an
+  independently deployable boundary while the UI is gradually moved to a
+  standalone API client.
+- `backend` hosts Django Admin and the private internal API. It has no published
+  port and is reachable only from the private Docker network.
+- `telegram_bot` is a minimal WSGI gateway. It verifies both Telegram secrets,
+  then forwards the raw update to `backend` with `X-Internal-Service-Token`.
+- `worker` independently sends outbox notifications, so Telegram API failures
+  cannot interrupt checkout or customer pages.
+- PostgreSQL and Redis have no public ports.
+
+The next extraction step is replacing frontend's direct Django data access with
+versioned `/api/v1/` endpoints. The current boundary is intentionally staged so
+the live checkout is not rewritten in one risky deployment.
+
 ## Data storage
 - SQLite database: db.sqlite3
 - Media files stored under media/ (images, logos, catalog photos)

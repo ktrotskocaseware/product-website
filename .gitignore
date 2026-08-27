@@ -2,6 +2,7 @@ venv/
 db.sqlite3
 *.pyc
 .env
+.env.microservices
 secrets/
 client_secret_*.json
 .tmp/

@@ -5,6 +5,7 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from ks_klimat_kh.internal_api import internal_telegram_update
 from ks_klimat_kh.sitemaps import CatalogProductSitemap, StaticViewSitemap
 from ks_klimat_kh.telegram_bot import telegram_webhook
 from ks_klimat_kh.views import healthz, robots_txt
@@ -25,6 +26,7 @@ urlpatterns = [
     path("catalog/", include("catalog.urls")),
     path("service/", include("service.urls")),
     path("telegram/webhook/<str:secret>/", telegram_webhook, name="telegram_webhook"),
+    path("internal/telegram/updates/", internal_telegram_update, name="internal_telegram_update"),
 ]
 
 if settings.DEBUG:

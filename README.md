@@ -8,7 +8,7 @@ Django-based product catalog and service ordering platform with Telegram notific
 - Conditioner, home, and service order forms.
 - Database-backed Telegram notification outbox with retryable, lease-protected delivery.
 - Fast asynchronous Telegram webhook replies through the same outbox.
-- Customer Telegram menu with `/start`, `/help`, consultation, and model-selection actions.
+- Customer Telegram menu with `/start`, `/help`, consultation, catalogue/service links, and live model selection by room area.
 - Reminder scheduler for unaccepted orders and post-completion service reminders.
 - Google OAuth through `django-allauth`.
 - Sitemap, robots.txt, canonical metadata, Open Graph, and custom error pages.
@@ -51,6 +51,52 @@ copy .env.example .env
 ```
 
 Local development may use SQLite, local-memory cache, local media, and disabled Telegram.
+
+## Public preview from your computer
+
+For a temporary public test without deploying to a hosting provider, install
+`Cloudflare.cloudflared` with winget and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start_local_preview.ps1
+```
+
+The script applies pending migrations, starts Django on `127.0.0.1:8000`,
+starts a five-second notification-outbox loop, and prints an HTTPS
+`trycloudflare.com` URL. Keep that terminal and the computer running while the
+preview is in use. The URL changes whenever the tunnel restarts.
+
+To exercise Telegram end-to-end, copy `.env.local-preview.example` to `.env`
+and fill in `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_IDS`, and
+`TELEGRAM_WEBHOOK_SECRET`. The script reads this ignored file and configures
+the webhook automatically. Never commit `.env` or share the generated preview
+link publicly.
+
+To stop the local Django server, worker and tunnel explicitly, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\stop_local_preview.ps1
+```
+
+The repeatable manual checks for the public URL, admin workflow and Telegram
+are in [docs/local-preview-qa.md](docs/local-preview-qa.md).
+
+## Split-service deployment
+
+The repository includes a Docker Compose topology with a public gateway, an SSR
+frontend service, private backend/admin API, isolated Telegram webhook gateway,
+outbox worker, PostgreSQL and Redis. Copy `.env.microservices.example` to
+`.env.microservices`, supply unique secrets, then run:
+
+```bash
+docker compose --env-file .env.microservices up --build
+```
+
+Only the gateway exposes a host port (`8080` by default). PostgreSQL, Redis,
+the backend internal API and worker are on a private Docker network. Telegram
+must use `https://your-domain.example/telegram/webhook/<secret>/`; it is checked
+both by the URL secret and Telegram's secret header. The bot forwards verified
+updates to the backend using a separate internal service token.
 
 ## Environment Variables
 
