@@ -110,6 +110,32 @@ class TelegramUpdate(models.Model):
         return str(self.update_id)
 
 
+class TelegramManager(models.Model):
+    label = models.CharField("Ім'я або роль", max_length=100, blank=True, default="")
+    chat_id = models.BigIntegerField("Telegram chat ID", unique=True)
+    is_active = models.BooleanField("Активний", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("label", "chat_id")
+        verbose_name = "Telegram-менеджер"
+        verbose_name_plural = "Telegram-менеджери"
+
+    def __str__(self):
+        return self.label or str(self.chat_id)
+
+
+def get_telegram_manager_chat_ids():
+    """Use database-managed recipients once the admin has configured any."""
+    queryset = TelegramManager.objects.all()
+    if queryset.exists():
+        return list(queryset.filter(is_active=True).values_list("chat_id", flat=True))
+    return [
+        int(value) for value in getattr(settings, "TELEGRAM_ADMIN_CHAT_IDS", []) if str(value).lstrip("-").isdigit()
+    ]
+
+
 class OrderStatusEvent(models.Model):
     """Immutable audit record for status changes across all order models."""
 

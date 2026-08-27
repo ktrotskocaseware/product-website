@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from catalog.models import Company
 from company_info.models import CompanyInfo
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
-from ks_klimat_kh.seo import local_business_schema
+from ks_klimat_kh.seo import absolute_url, local_business_schema
 from ks_klimat_kh.telegram_notify import notify_home_order, notify_service_order
 
 from .forms import OrderForm, ServiceOrderForm
@@ -49,7 +49,7 @@ def service(request):
                         for item in selected_services
                     ]
                 )
-                notify_service_order(order, request.path)
+                notify_service_order(order, absolute_url(request, request.get_full_path()))
             messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
             return redirect("service")
 
@@ -91,7 +91,7 @@ def home(request):
                     source_page=request.path,
                     client_ip=get_client_ip(request),
                 )
-                notify_home_order(order, request.path)
+                notify_home_order(order, absolute_url(request, request.get_full_path()))
             messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
             return redirect("home")
 

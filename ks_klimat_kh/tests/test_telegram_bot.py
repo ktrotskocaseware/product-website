@@ -1,10 +1,14 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ks_klimat_kh.models import NotificationOutbox, OrderStatusEvent
+from catalog.models import CatalogProduct, CatalogProductPrice, Company, ConditionerOrder
+from ks_klimat_kh.models import NotificationOutbox, OrderStatusEvent, TelegramManager
+from ks_klimat_kh.telegram_notify import notify_conditioner_order
 from service.models import BotLead, Order
 
 
@@ -15,6 +19,40 @@ from service.models import BotLead, Order
     TELEGRAM_WEBHOOK_SECRET="secret123",
 )
 class TelegramBotWebhookTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        company = Company.objects.create(name="Bot catalogue brand")
+        cls.available_product = CatalogProduct.objects.create(
+            brand=company,
+            name="Bot Air 25",
+            model="BOT-25",
+            slug="bot-air-25",
+            source_key="bot-air-25",
+            category="air_conditioners",
+            product_type=CatalogProduct.TYPE_AIR_CONDITIONER,
+            recommended_area_m2=25,
+            is_in_stock=True,
+        )
+        CatalogProductPrice.objects.create(
+            product=cls.available_product,
+            price_type=CatalogProductPrice.TYPE_RETAIL,
+            currency=CatalogProductPrice.CURRENCY_UAH,
+            amount="19999.00",
+            source_sheet="tests",
+            source_row=1,
+        )
+        CatalogProduct.objects.create(
+            brand=company,
+            name="Unavailable Bot Air",
+            model="BOT-OUT",
+            slug="unavailable-bot-air",
+            source_key="unavailable-bot-air",
+            category="air_conditioners",
+            product_type=CatalogProduct.TYPE_AIR_CONDITIONER,
+            recommended_area_m2=20,
+            is_in_stock=False,
+        )
+
     def _post(self, payload):
         payload.setdefault("update_id", 1)
         return self.client.post(
@@ -116,10 +154,10 @@ class TelegramBotWebhookTests(TestCase):
         self.assertIn("Вітаємо", notification.payload["text"])
         self.assertNotIn("Команди менеджера", notification.payload["text"])
         button_texts = [button["text"] for row in notification.payload["reply_markup"]["keyboard"] for button in row]
-        self.assertEqual(button_texts, ["Хочу консультацію", "Підібрати модель"])
+        self.assertEqual(button_texts, ["Хочу консультацію", "Підібрати модель", "Каталог товарів", "Послуги"])
         self.assertTrue(notification.payload["reply_markup"]["is_persistent"])
 
-    def test_help_with_bot_username_includes_admin_commands_for_admin(self):
+    def test_help_with_bot_username_shows_only_manager_menu_for_admin(self):
         response = self._post(
             {
                 "update_id": 11,
@@ -133,8 +171,64 @@ class TelegramBotWebhookTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         notification = NotificationOutbox.objects.get(deduplication_key="telegram-reply:11")
-        self.assertIn("Команди менеджера", notification.payload["text"])
-        self.assertIn("reply_markup", notification.payload)
+        self.assertNotIn("Команди менеджера", notification.payload["text"])
+        button_texts = [button["text"] for row in notification.payload["reply_markup"]["keyboard"] for button in row]
+        self.assertEqual(button_texts, ["Нові заявки", "Заявки в роботі", "Завершені заявки"])
+        self.assertNotIn("Каталог товарів", button_texts)
+        self.assertNotIn("Підібрати модель", button_texts)
+
+    def test_manager_cannot_open_customer_catalogue_flow(self):
+        response = self._post(
+            {
+                "update_id": 15,
+                "message": {
+                    "chat": {"id": 1001},
+                    "from": {"id": 1001, "username": "admin"},
+                    "text": "Підібрати модель",
+                },
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        notification = NotificationOutbox.objects.get(deduplication_key="telegram-reply:15")
+        self.assertEqual(notification.payload["text"], "Оберіть дію з робочого меню.")
+        self.assertNotIn("До 25 м²", str(notification.payload["reply_markup"]))
+
+    def test_database_managers_override_environment_manager_ids(self):
+        TelegramManager.objects.create(label="Primary manager", chat_id=777)
+
+        response = self._post(
+            {
+                "update_id": 13,
+                "message": {
+                    "chat": {"id": 777},
+                    "from": {"id": 777},
+                    "text": "/new",
+                },
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            NotificationOutbox.objects.get(deduplication_key="telegram-reply:13").payload["text"],
+            "Заявок не знайдено.",
+        )
+
+        response = self._post(
+            {
+                "update_id": 14,
+                "message": {
+                    "chat": {"id": 1001},
+                    "from": {"id": 1001},
+                    "text": "/new",
+                },
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            NotificationOutbox.objects.get(deduplication_key="telegram-reply:14").payload["text"],
+            "Команди доступні лише адміну.",
+        )
 
     def test_repeated_start_update_is_idempotent(self):
         payload = {
@@ -150,3 +244,117 @@ class TelegramBotWebhookTests(TestCase):
         self.assertEqual(self._post(payload).status_code, 200)
 
         self.assertEqual(NotificationOutbox.objects.filter(deduplication_key="telegram-reply:12").count(), 1)
+
+    @override_settings(SITE_URL="https://shop.example")
+    def test_product_picker_uses_live_in_stock_catalogue_data(self):
+        response = self._post(
+            {
+                "update_id": 20,
+                "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "Підібрати модель"},
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        picker_reply = NotificationOutbox.objects.get(deduplication_key="telegram-reply:20")
+        button_texts = [button["text"] for row in picker_reply.payload["reply_markup"]["keyboard"] for button in row]
+        self.assertIn("До 25 м²", button_texts)
+
+        response = self._post(
+            {
+                "update_id": 21,
+                "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "До 25 м²"},
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        selection_reply = NotificationOutbox.objects.get(deduplication_key="telegram-reply:21")
+        self.assertIn("Bot Air 25", selection_reply.payload["text"])
+        self.assertNotIn("Unavailable Bot Air", selection_reply.payload["text"])
+        self.assertIn("https://shop.example/catalog/bot-air-25/", selection_reply.payload["text"])
+        self.assertEqual(
+            selection_reply.payload["reply_markup"]["inline_keyboard"][0][0]["url"],
+            "https://shop.example/catalog/?area_max=25&stock=in_stock",
+        )
+
+    @override_settings(SITE_URL="https://shop.example")
+    def test_catalog_button_returns_public_catalogue_link(self):
+        response = self._post(
+            {
+                "update_id": 22,
+                "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "Каталог товарів"},
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        notification = NotificationOutbox.objects.get(deduplication_key="telegram-reply:22")
+        self.assertEqual(
+            notification.payload["reply_markup"]["inline_keyboard"][0][0]["url"],
+            "https://shop.example/catalog/",
+        )
+
+    @override_settings(SITE_URL="https://shop.example")
+    @patch("ks_klimat_kh.management.commands.process_notification_outbox.send_message")
+    def test_customer_picker_journey_is_delivered_from_webhook_through_outbox(self, send_message):
+        self.assertEqual(
+            self._post(
+                {
+                    "update_id": 30,
+                    "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "/start"},
+                }
+            ).status_code,
+            200,
+        )
+        call_command("process_notification_outbox")
+        start_reply = NotificationOutbox.objects.get(deduplication_key="telegram-reply:30")
+        self.assertEqual(start_reply.status, NotificationOutbox.STATUS_SENT)
+        self.assertEqual(send_message.call_args.kwargs["chat_id"], 555)
+        start_button_texts = [
+            button["text"] for row in send_message.call_args.kwargs["reply_markup"]["keyboard"] for button in row
+        ]
+        self.assertIn("Підібрати модель", start_button_texts)
+
+        send_message.reset_mock()
+        self._post(
+            {
+                "update_id": 31,
+                "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "Підібрати модель"},
+            }
+        )
+        call_command("process_notification_outbox")
+        picker_reply = NotificationOutbox.objects.get(deduplication_key="telegram-reply:31")
+        self.assertEqual(picker_reply.status, NotificationOutbox.STATUS_SENT)
+        self.assertIn("До 25 м²", str(send_message.call_args.kwargs["reply_markup"]))
+
+        send_message.reset_mock()
+        self._post(
+            {
+                "update_id": 32,
+                "message": {"chat": {"id": 555}, "from": {"id": 555}, "text": "До 25 м²"},
+            }
+        )
+        call_command("process_notification_outbox")
+        selection_reply = NotificationOutbox.objects.get(deduplication_key="telegram-reply:32")
+        self.assertEqual(selection_reply.status, NotificationOutbox.STATUS_SENT)
+        self.assertIn("Bot Air 25", send_message.call_args.args[0])
+        self.assertIn("https://shop.example/catalog/bot-air-25/", send_message.call_args.args[0])
+
+    @override_settings(SITE_URL="https://shop.example")
+    @patch("ks_klimat_kh.telegram_notify.request.urlopen")
+    def test_manager_order_notification_is_delivered_to_database_managed_chat(self, mock_urlopen):
+        mock_urlopen.return_value.__enter__.return_value.read.return_value = b"{}"
+        TelegramManager.objects.create(label="Sales manager", chat_id=777)
+        order = ConditionerOrder.objects.create(
+            conditioner=self.available_product,
+            name="E2E customer",
+            phone="+380501234567",
+            address="Test Street 1",
+            source_page="/catalog/bot-air-25/",
+        )
+        notification = notify_conditioner_order(order, "https://shop.example/catalog/bot-air-25/")
+
+        call_command("process_notification_outbox")
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, NotificationOutbox.STATUS_SENT)
+        request_payload = mock_urlopen.call_args.args[0]
+        payload = json.loads(request_payload.data.decode("utf-8"))
+        self.assertEqual(payload["chat_id"], 777)
+        self.assertIn("E2E customer", payload["text"])
+        self.assertIn("https://shop.example/catalog/bot-air-25/", payload["text"])

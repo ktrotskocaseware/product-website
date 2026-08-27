@@ -6,7 +6,7 @@ from urllib import error, request
 from django.conf import settings
 from django.db import IntegrityError
 
-from ks_klimat_kh.models import NotificationOutbox
+from ks_klimat_kh.models import NotificationOutbox, get_telegram_manager_chat_ids
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +17,15 @@ class TelegramDeliveryError(Exception):
 
 def _e(value):
     return escape(str(value), quote=True)
+
+
+def _page_link(value):
+    """Render a source page as a clickable URL when a public URL is available."""
+    value = str(value or "")
+    escaped_value = _e(value)
+    if value.startswith(("http://", "https://")):
+        return f'<a href="{escaped_value}">{escaped_value}</a>'
+    return f"<code>{escaped_value}</code>"
 
 
 def _is_enabled():
@@ -31,7 +40,7 @@ def send_message(text, chat_id=None, reply_markup=None):
 
     token = settings.TELEGRAM_BOT_TOKEN
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    target_chats = [chat_id] if chat_id is not None else list(getattr(settings, "TELEGRAM_ADMIN_CHAT_IDS", []))
+    target_chats = [chat_id] if chat_id is not None else get_telegram_manager_chat_ids()
     if not target_chats:
         raise TelegramDeliveryError("Telegram target chat list is empty.")
 
@@ -83,7 +92,7 @@ def notify_home_order(order, request_path=""):
         f"Ім'я: <b>{_e(order.name)}</b>\n"
         f"Телефон: <code>{_e(order.phone)}</code>\n"
         f"Тип: {_e(order.place)}\n"
-        f"Сторінка: <code>{_e(request_path or order.source_page)}</code>"
+        f"Сторінка: {_page_link(request_path or order.source_page)}"
     )
     return enqueue_telegram_notification("home_order_created", f"home-order-created:{order.id}", text)
 
@@ -96,7 +105,7 @@ def notify_service_order(order, request_path=""):
         f"Телефон: <code>{_e(order.phone)}</code>\n"
         f"Адреса: {_e(order.address)}\n"
         f"Послуги: {_e(order.place)}\n"
-        f"Сторінка: <code>{_e(request_path or order.source_page)}</code>"
+        f"Сторінка: {_page_link(request_path or order.source_page)}"
     )
     return enqueue_telegram_notification("service_order_created", f"service-order-created:{order.id}", text)
 
@@ -111,7 +120,7 @@ def notify_conditioner_order(order, request_path=""):
         f"Адреса: {_e(order.address)}\n"
         f"Товар: {_e(order.conditioner.name)}\n"
         f"Колір: {_e(color_name)}\n"
-        f"Сторінка: <code>{_e(request_path or order.source_page)}</code>"
+        f"Сторінка: {_page_link(request_path or order.source_page)}"
     )
     return enqueue_telegram_notification("conditioner_order_created", f"conditioner-order-created:{order.id}", text)
 

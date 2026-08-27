@@ -21,7 +21,11 @@ def absolute_url(request, path):
 
     site_url = getattr(settings, "SITE_URL", "").rstrip("/")
     if not site_url:
-        site_url = f"{request.scheme}://{request.get_host()}"
+        host = request.get_host()
+        # Cloudflare Quick Tunnels terminate TLS before forwarding to Django.
+        # Their public address is always HTTPS even though Django receives HTTP.
+        scheme = "https" if host.endswith(".trycloudflare.com") else request.scheme
+        site_url = f"{scheme}://{host}"
     return f"{site_url}{path}"
 
 

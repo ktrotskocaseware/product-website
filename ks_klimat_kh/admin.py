@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 
-from ks_klimat_kh.models import OrderStatusEvent
+from ks_klimat_kh.models import OrderStatusEvent, TelegramManager
 from ks_klimat_kh.order_status import ORDER_STATUS_CHOICES
 
 STATUS_LABELS = dict(ORDER_STATUS_CHOICES)
@@ -63,3 +63,16 @@ class OrderStatusEventAdmin(admin.ModelAdmin):
     @admin.display(description="Стало", ordering="new_status")
     def new_status_display(self, obj):
         return STATUS_LABELS.get(obj.new_status, obj.new_status)
+
+
+@admin.register(TelegramManager)
+class TelegramManagerAdmin(admin.ModelAdmin):
+    list_display = ("label", "chat_id", "is_active", "updated_at")
+    list_editable = ("is_active",)
+    list_filter = ("is_active",)
+    search_fields = ("label", "=chat_id")
+    readonly_fields = ("created_at", "updated_at")
+    fieldsets = (
+        ("Доступ до Telegram", {"fields": ("label", "chat_id", "is_active")}),
+        ("Службове", {"fields": ("created_at", "updated_at")}),
+    )
