@@ -96,6 +96,13 @@ class CatalogFeatureTests(TestCase):
         self.assertContains(response, "AC Inverter")
         self.assertContains(response, "AC Normal")
 
+    def test_primary_offer_is_loaded_once_for_amount_and_currency(self):
+        product = CatalogProduct.objects.get(pk=self.ac_in.pk)
+
+        with self.assertNumQueries(1):
+            self.assertEqual(str(product.primary_price), "1000.00")
+            self.assertEqual(product.primary_currency, CatalogProductPrice.CURRENCY_UAH)
+
     def test_catalog_filter_by_rating(self):
         Review.objects.create(conditioner=self.ac_in, user=self.user, text="Great", rating=5)
         Review.objects.create(conditioner=self.ac_in, user=self.user2, text="Good", rating=4)

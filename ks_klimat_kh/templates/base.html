@@ -23,6 +23,9 @@
     {% if structured_data %}
         <script type="application/ld+json">{{ structured_data|safe }}</script>
     {% endif %}
+    {% if breadcrumb_data %}
+        <script type="application/ld+json">{{ breadcrumb_data|safe }}</script>
+    {% endif %}
     {% block extra_head %}{% endblock %}
 </head>
 

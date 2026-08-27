@@ -162,20 +162,20 @@
 
         <div class="conditioner-grid">
             {% for conditioner in conditioners %}
-                <div class="conditioner-item" data-href="{% url 'conditioner_detail' conditioner.id %}">
+                <div class="conditioner-item" data-href="{% url 'conditioner_detail' slug=conditioner.slug %}">
                     <label class="compare-check">
                         <input type="checkbox" class="compare-checkbox" name="ids" value="{{ conditioner.id }}">
                         Порівняти
                     </label>
 
-                    <a href="{% url 'conditioner_detail' conditioner.id %}" class="conditioner-image-link" aria-label="{{ conditioner.name }}">
+                    <a href="{% url 'conditioner_detail' slug=conditioner.slug %}" class="conditioner-image-link" aria-label="{{ conditioner.name }}">
                         {% if conditioner.photo %}
                             <img src="{{ conditioner.photo.url }}" alt="{{ conditioner.name }}" class="conditioner-image" loading="lazy" decoding="async">
                         {% else %}
                             <span class="conditioner-image-placeholder">Фото очікується</span>
                         {% endif %}
                     </a>
-                    <h2><a href="{% url 'conditioner_detail' conditioner.id %}">{{ conditioner.name }}</a></h2>
+                    <h2><a href="{% url 'conditioner_detail' slug=conditioner.slug %}">{{ conditioner.name }}</a></h2>
                     <p class="conditioner-subtitle">{{ conditioner.get_conditioner_type_display }} кондиціонер</p>
                     <p class="product-rating-summary">
                         {% if conditioner.rating_count %}

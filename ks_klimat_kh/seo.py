@@ -68,13 +68,17 @@ def product_schema(request, conditioner, reviews):
         "@context": "https://schema.org",
         "@type": "Product",
         "name": conditioner.name,
-        "image": absolute_url(request, photo.url if photo else ""),
-        "description": conditioner.description,
+        "url": absolute_url(request, request.path),
+        "sku": conditioner.source_key,
+        "model": conditioner.model,
+        "description": conditioner.description or conditioner.short_description or conditioner.name,
         "brand": {
             "@type": "Brand",
             "name": conditioner.brand.name,
         },
     }
+    if photo:
+        data["image"] = absolute_url(request, photo.url)
     if price is not None and conditioner.primary_currency:
         data["offers"] = {
             "@type": "Offer",
@@ -97,3 +101,21 @@ def product_schema(request, conditioner, reviews):
         }
 
     return safe_json_ld(data)
+
+
+def breadcrumb_schema(request, items):
+    return safe_json_ld(
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": position,
+                    "name": name,
+                    "item": absolute_url(request, path),
+                }
+                for position, (name, path) in enumerate(items, start=1)
+            ],
+        }
+    )

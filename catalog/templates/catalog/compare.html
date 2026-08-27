@@ -26,7 +26,7 @@
                     <article class="compare-product-card">
                         <a class="compare-remove" href="{{ c.compare_remove_url }}" aria-label="Прибрати {{ c.name }}">×</a>
                         <h2>{{ c.name }}</h2>
-                        <a class="compare-product-image" href="{% url 'conditioner_detail' c.id %}">
+                        <a class="compare-product-image" href="{% url 'conditioner_detail' slug=c.slug %}">
                             {% if c.photo %}
                                 <img src="{{ c.photo.url }}" alt="{{ c.name }}" loading="lazy" decoding="async">
                             {% else %}
@@ -45,7 +45,7 @@
                         <span class="compare-stock-badge {% if c.is_in_stock %}is-stock{% else %}is-out{% endif %}">
                             {% if c.is_in_stock %}✓ В наявності{% else %}Немає в наявності{% endif %}
                         </span>
-                        <a class="compare-detail-link" href="{% url 'conditioner_detail' c.id %}">Детальніше</a>
+                        <a class="compare-detail-link" href="{% url 'conditioner_detail' slug=c.slug %}">Детальніше</a>
                     </article>
                 {% endfor %}
             </div>

@@ -23,7 +23,7 @@ class CatalogProductSitemap(Sitemap):
         return CatalogProduct.objects.public().select_related("brand").order_by("id")
 
     def location(self, item):
-        return reverse("conditioner_detail", args=[item.id])
+        return reverse("conditioner_detail", kwargs={"slug": item.slug})
 
     def lastmod(self, item):
         return item.updated_at

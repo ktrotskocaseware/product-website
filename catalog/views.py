@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
-from ks_klimat_kh.seo import local_business_schema, product_schema
+from ks_klimat_kh.seo import breadcrumb_schema, local_business_schema, product_schema
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
 from .forms import ConditionerOrderForm, ReviewForm
@@ -80,7 +80,8 @@ def catalog(request):
     if area_max.isdigit():
         conditioners = conditioners.filter(recommended_area_m2__lte=int(area_max))
 
-    conditioners = conditioners.distinct()
+    if color_filter:
+        conditioners = conditioners.distinct()
     pagination_params = request.GET.copy()
     pagination_params.pop("page", None)
 
@@ -146,10 +147,10 @@ def catalog(request):
     )
 
 
-def conditioner_detail(request, conditioner_id):
+def conditioner_detail(request, slug):
     conditioner = get_object_or_404(
         CatalogProduct.objects.select_related("brand").prefetch_related("colors", "prices", "images").public(),
-        id=conditioner_id,
+        slug=slug,
     )
     contacts = CompanyInfo.objects.first()
     reviews = Review.objects.select_related("user").filter(conditioner=conditioner, is_superseded=False)
@@ -178,7 +179,7 @@ def conditioner_detail(request, conditioner_id):
                 order.save()
                 notify_conditioner_order(order, request.path)
             messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
-            return redirect("conditioner_detail", conditioner_id=conditioner_id)
+            return redirect("conditioner_detail", slug=conditioner.slug)
 
     return render(
         request,
@@ -191,6 +192,14 @@ def conditioner_detail(request, conditioner_id):
             ),
             "seo_image": seo_image,
             "structured_data": product_schema(request, conditioner, reviews),
+            "breadcrumb_data": breadcrumb_schema(
+                request,
+                [
+                    ("Головна", reverse("home")),
+                    ("Каталог", reverse("catalog")),
+                    (conditioner.name, request.path),
+                ],
+            ),
             "conditioner": conditioner,
             "gallery_images": gallery_images,
             "contacts": contacts,
@@ -198,6 +207,11 @@ def conditioner_detail(request, conditioner_id):
             "order_form": order_form,
         },
     )
+
+
+def conditioner_detail_legacy(request, conditioner_id):
+    conditioner = get_object_or_404(CatalogProduct.objects.public().only("slug"), id=conditioner_id)
+    return redirect("conditioner_detail", slug=conditioner.slug, permanent=True)
 
 
 @require_POST
@@ -216,7 +230,7 @@ def add_review(request, conditioner_id):
             return response
         if Review.objects.filter(conditioner=conditioner, user=request.user).exists():
             messages.error(request, "Ви вже залишили відгук для цього товару.")
-            return redirect("conditioner_detail", conditioner_id=conditioner_id)
+            return redirect("conditioner_detail", slug=conditioner.slug)
         form = ReviewForm(request.POST)
         if form.is_valid():
             review = form.save(commit=False)
@@ -230,7 +244,7 @@ def add_review(request, conditioner_id):
                 for error in errors:
                     messages.error(request, f"{field_label}: {error}")
 
-    return redirect("conditioner_detail", conditioner_id=conditioner_id)
+    return redirect("conditioner_detail", slug=conditioner.slug)
 
 
 def compare_conditioners(request):

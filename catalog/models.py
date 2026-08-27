@@ -1,6 +1,8 @@
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from ks_klimat_kh.order_status import (
     ORDER_STATUS_CHOICES,
@@ -19,7 +21,19 @@ class Company(models.Model):
 
 class Color(models.Model):
     name = models.CharField(max_length=100)
-    hash = models.CharField(max_length=100, null=True, default=None)
+    hash = models.CharField(
+        max_length=7,
+        null=True,
+        blank=True,
+        default=None,
+        validators=[
+            RegexValidator(
+                regex=r"^#[0-9A-Fa-f]{6}$",
+                message="Вкажіть колір у форматі #RRGGBB.",
+                code="invalid_hex_color",
+            )
+        ],
+    )
 
     def __str__(self):
         return self.name
@@ -118,8 +132,8 @@ class CatalogProduct(models.Model):
             return images[0].image
         return None
 
-    @property
-    def primary_price(self):
+    @cached_property
+    def primary_offer(self):
         prices = list(self.prices.all())
         current_prices = [price for price in prices if price.is_current]
         if not current_prices:
@@ -134,24 +148,15 @@ class CatalogProduct(models.Model):
             (CatalogProductPrice.TYPE_BLOCK, CatalogProductPrice.CURRENCY_USD): 5,
         }
         current_prices.sort(key=lambda price: priority.get((price.price_type, price.currency), 100))
-        return current_prices[0].amount if current_prices else None
+        return current_prices[0] if current_prices else None
+
+    @property
+    def primary_price(self):
+        return self.primary_offer.amount if self.primary_offer else None
 
     @property
     def primary_currency(self):
-        prices = list(self.prices.all())
-        current_prices = [price for price in prices if price.is_current]
-        if not current_prices:
-            current_prices = prices
-        priority = {
-            (CatalogProductPrice.TYPE_RETAIL, CatalogProductPrice.CURRENCY_UAH): 0,
-            (CatalogProductPrice.TYPE_SET, CatalogProductPrice.CURRENCY_UAH): 1,
-            (CatalogProductPrice.TYPE_BLOCK, CatalogProductPrice.CURRENCY_UAH): 2,
-            (CatalogProductPrice.TYPE_RETAIL, CatalogProductPrice.CURRENCY_USD): 3,
-            (CatalogProductPrice.TYPE_SET, CatalogProductPrice.CURRENCY_USD): 4,
-            (CatalogProductPrice.TYPE_BLOCK, CatalogProductPrice.CURRENCY_USD): 5,
-        }
-        current_prices.sort(key=lambda price: priority.get((price.price_type, price.currency), 100))
-        return current_prices[0].currency if current_prices else ""
+        return self.primary_offer.currency if self.primary_offer else ""
 
     @property
     def price(self):
@@ -345,6 +350,10 @@ class ConditionerOrder(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at")),
+            models.Index(fields=("manager", "status")),
+        ]
 
     def __str__(self):
         return self.name
