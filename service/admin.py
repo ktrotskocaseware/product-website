@@ -2,13 +2,14 @@ from django.contrib import admin
 
 from ks_klimat_kh.admin_mixins import AssignmentFilter, FreshnessFilter, OrderWorkflowAdminMixin
 
-from .models import AirConditioningService, BotLead, Order, ServiceOrder
+from .models import AirConditioningService, BotLead, Order, ServiceOrder, ServiceOrderItem
 
 
 @admin.register(AirConditioningService)
 class AirConditioningServiceAdmin(admin.ModelAdmin):
-    list_display = ("service_name", "service_price")
+    list_display = ("service_name", "service_price", "price_from", "currency")
     search_fields = ("service_name",)
+    list_filter = ("currency",)
 
 
 @admin.register(Order)
@@ -40,8 +41,16 @@ class OrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
     )
 
 
+class ServiceOrderItemInline(admin.TabularInline):
+    model = ServiceOrderItem
+    extra = 0
+    autocomplete_fields = ("service",)
+    readonly_fields = ("name_snapshot", "price_snapshot", "created_at")
+
+
 @admin.register(ServiceOrder)
 class ServiceOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
+    inlines = (ServiceOrderItemInline,)
     list_display = (
         "status_badge",
         "status",

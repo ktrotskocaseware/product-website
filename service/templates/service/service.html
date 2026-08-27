@@ -54,7 +54,7 @@
     </div>
 
     <div class="image-section">
-        <img src="{{ MEDIA_URL }}service/PhotoRoom-20231113_215321.png" alt="Фото сервісу" class="floating-image">
+        <img src="{{ MEDIA_URL }}service/PhotoRoom-20231113_215321.png" alt="Фото сервісу" class="floating-image" width="715" height="502">
     </div>
 </div>
 
@@ -78,25 +78,30 @@
 
 <button class="cta-button" id="show-popup-button">Замовити послугу</button>
 
-<div id="popup-container" class="popup {% if form.errors %}is-open{% endif %}" role="dialog" aria-modal="true">
+<div id="popup-container" class="popup {% if form.errors %}is-open{% endif %}" role="dialog" aria-modal="true" aria-labelledby="service-order-title">
     <div class="popup-content">
         <form method="post" action="{% url 'service' %}" id="order-form">
             {% csrf_token %}
+            <h2 id="service-order-title">Замовити послугу</h2>
             {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1">Перевірте поля форми.</div>{% endif %}
             {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
-            <input type="text" name="name" id="name" placeholder="Ваше ім'я" class="input-field" value="{{ form.name.value|default:'' }}" required>
+            <label for="name">Ваше ім'я</label>
+            <input type="text" name="name" id="name" autocomplete="name" class="input-field" value="{{ form.name.value|default:'' }}" required>
             {% if form.name.errors %}<div class="form-errors">{{ form.name.errors }}</div>{% endif %}
-            <input type="text" name="phone" id="phone" placeholder="Ваш номер телефону" class="input-field" value="{{ form.phone.value|default:'' }}" required>
+            <label for="phone">Номер телефону</label>
+            <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel" class="input-field" value="{{ form.phone.value|default:'' }}" required>
             {% if form.phone.errors %}<div class="form-errors">{{ form.phone.errors }}</div>{% endif %}
-            <input type="text" name="address" id="address" placeholder="Ваша адреса" class="input-field" value="{{ form.address.value|default:'' }}" required>
+            <label for="address">Адреса</label>
+            <input type="text" name="address" id="address" autocomplete="street-address" class="input-field" value="{{ form.address.value|default:'' }}" required>
             {% if form.address.errors %}<div class="form-errors">{{ form.address.errors }}</div>{% endif %}
 
             <fieldset class="form-fieldset">
+                <legend>Оберіть потрібні послуги</legend>
                 {% if form.services.errors %}<div class="form-errors">{{ form.services.errors }}</div>{% endif %}
                 {% if services %}
                     {% for service in services %}
                         <label class="radio-label">
-                            <input type="checkbox" name="services" value="{{ service.service_name }}">
+                            <input type="checkbox" name="services" value="{{ service.id }}" {% if service.id|stringformat:"s" in form.services.value %}checked{% endif %}>
                             <span>{{ service.service_name }}</span>
                         </label>
                     {% endfor %}

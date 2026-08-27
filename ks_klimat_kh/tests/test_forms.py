@@ -1,9 +1,11 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from catalog.forms import ConditionerOrderForm, ReviewForm
 from catalog.models import CatalogProduct, CatalogProductPrice, Color, Company
 from service.forms import OrderForm, ServiceOrderForm
+from service.models import AirConditioningService, ServiceOrder, ServiceOrderItem
 
 
 def create_catalog_product(company, name, price):
@@ -88,6 +90,9 @@ class ConditionerOrderFormTests(TestCase):
 
 
 class ServiceFormsTests(TestCase):
+    def setUp(self):
+        self.service = AirConditioningService.objects.create(service_name="Cleaning", service_price="1000 UAH")
+
     def test_order_form_rejects_invalid_phone(self):
         form = OrderForm(data={"name": "User", "phone": "abc", "option": "Office"})
         self.assertFalse(form.is_valid())
@@ -100,7 +105,7 @@ class ServiceFormsTests(TestCase):
                 "phone": "+380501112233",
                 "address": "Street 1",
             },
-            service_choices=[("Cleaning", "Cleaning")],
+            services_queryset=AirConditioningService.objects.all(),
         )
         self.assertFalse(form.is_valid())
         self.assertIn("services", form.errors)
@@ -111,8 +116,27 @@ class ServiceFormsTests(TestCase):
                 "name": "User",
                 "phone": "+380501112233",
                 "address": "Street 1",
-                "services": ["Cleaning"],
+                "services": [self.service.id],
             },
-            service_choices=[("Cleaning", "Cleaning")],
+            services_queryset=AirConditioningService.objects.all(),
         )
         self.assertTrue(form.is_valid())
+
+    def test_service_order_stores_structured_items_and_snapshot(self):
+        response = self.client.post(
+            reverse("service"),
+            {
+                "name": "User",
+                "phone": "+380501112233",
+                "address": "Street 1",
+                "services": [self.service.id],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        order = ServiceOrder.objects.get()
+        item = ServiceOrderItem.objects.get(order=order)
+        self.assertEqual(item.service, self.service)
+        self.assertEqual(item.name_snapshot, "Cleaning")
+        self.assertEqual(item.price_snapshot, "1000 UAH")
+        self.assertEqual(order.service_summary, "Cleaning")

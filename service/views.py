@@ -10,7 +10,7 @@ from ks_klimat_kh.seo import local_business_schema
 from ks_klimat_kh.telegram_notify import notify_home_order, notify_service_order
 
 from .forms import OrderForm, ServiceOrderForm
-from .models import AirConditioningService, Order, ServiceOrder
+from .models import AirConditioningService, Order, ServiceOrder, ServiceOrderItem
 
 ORDER_ACCEPTED_MESSAGE = "Дякуємо за звернення. Наш менеджер зв’яжеться з вами найближчим часом."
 
@@ -18,8 +18,7 @@ ORDER_ACCEPTED_MESSAGE = "Дякуємо за звернення. Наш мен�
 def service(request):
     contacts = CompanyInfo.objects.first()
     services = AirConditioningService.objects.all()
-    service_choices = [(s.service_name, s.service_name) for s in services]
-    form = ServiceOrderForm(service_choices=service_choices)
+    form = ServiceOrderForm(services_queryset=services)
 
     if request.method == "POST":
         limit = check_rate_limit(request, "service_order")
@@ -27,16 +26,28 @@ def service(request):
             response = HttpResponse(status=429)
             response["Retry-After"] = str(limit.retry_after)
             return response
-        form = ServiceOrderForm(request.POST, service_choices=service_choices)
+        form = ServiceOrderForm(request.POST, services_queryset=services)
         if form.is_valid():
             with transaction.atomic():
+                selected_services = list(form.cleaned_data["services"])
                 order = ServiceOrder.objects.create(
                     name=form.cleaned_data["name"],
                     phone=form.cleaned_data["phone"],
-                    place=", ".join(form.cleaned_data["services"]),
+                    place=", ".join(item.service_name for item in selected_services),
                     address=form.cleaned_data["address"],
                     source_page=request.path,
                     client_ip=get_client_ip(request),
+                )
+                ServiceOrderItem.objects.bulk_create(
+                    [
+                        ServiceOrderItem(
+                            order=order,
+                            service=item,
+                            name_snapshot=item.service_name,
+                            price_snapshot=item.service_price,
+                        )
+                        for item in selected_services
+                    ]
                 )
                 notify_service_order(order, request.path)
             messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")

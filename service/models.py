@@ -9,8 +9,19 @@ from ks_klimat_kh.order_status import (
 
 
 class AirConditioningService(models.Model):
+    CURRENCY_UAH = "UAH"
+    CURRENCY_USD = "USD"
+    CURRENCY_EUR = "EUR"
+    CURRENCY_CHOICES = (
+        (CURRENCY_UAH, "UAH"),
+        (CURRENCY_USD, "USD"),
+        (CURRENCY_EUR, "EUR"),
+    )
+
     service_name = models.CharField(max_length=100)
     service_price = models.CharField(max_length=100)
+    price_from = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, db_index=True)
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=CURRENCY_UAH)
 
     def __str__(self):
         return self.service_name
@@ -40,6 +51,10 @@ class Order(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at")),
+            models.Index(fields=("manager", "status")),
+        ]
 
     def __str__(self):
         return self.name
@@ -79,9 +94,18 @@ class ServiceOrder(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at")),
+            models.Index(fields=("manager", "status")),
+        ]
 
     def __str__(self):
         return self.name
+
+    @property
+    def service_summary(self):
+        names = list(self.items.values_list("name_snapshot", flat=True))
+        return ", ".join(names) if names else self.place
 
     def save(self, *args, **kwargs):
         from django.utils import timezone
@@ -91,6 +115,29 @@ class ServiceOrder(models.Model):
         elif self.status != ORDER_STATUS_DONE:
             self.completed_at = None
         super().save(*args, **kwargs)
+
+
+class ServiceOrderItem(models.Model):
+    order = models.ForeignKey(ServiceOrder, on_delete=models.CASCADE, related_name="items")
+    service = models.ForeignKey(
+        AirConditioningService,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="order_items",
+    )
+    name_snapshot = models.CharField(max_length=100)
+    price_snapshot = models.CharField(max_length=100, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("id",)
+        constraints = [
+            models.UniqueConstraint(fields=("order", "name_snapshot"), name="uniq_service_order_item_name"),
+        ]
+
+    def __str__(self):
+        return f"{self.order_id}: {self.name_snapshot}"
 
 
 class BotLead(models.Model):
