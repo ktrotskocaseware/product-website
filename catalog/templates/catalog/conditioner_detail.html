@@ -47,8 +47,8 @@
                 {% if conditioner.is_in_stock %}✓ В наявності{% else %}Немає в наявності{% endif %}
             </span>
             <a class="product-rating-summary product-rating-link" href="#product-reviews">
-                {% if conditioner.rating_count %}
-                    <span aria-hidden="true">★</span> {{ conditioner.rating_avg|floatformat:"1" }} з 5 · ({{ conditioner.rating_count }})
+                {% if review_rating_count %}
+                    <span aria-hidden="true">★</span> {{ review_rating_avg|floatformat:"1" }} з 5 · ({{ review_rating_count }})
                 {% else %}
                     Ще немає відгуків
                 {% endif %}
@@ -127,7 +127,7 @@
                 <div><dt>Потужність</dt><dd>{% if conditioner.power_btu %}{{ conditioner.power_btu }} BTU{% else %}-{% endif %}</dd></div>
                 <div><dt>Енергоефективність</dt><dd>{{ conditioner.energy_class|default:"-" }}</dd></div>
                 <div><dt>Країна</dt><dd>{{ conditioner.country|default:"-" }}</dd></div>
-                <div><dt>Рейтинг</dt><dd>{% if conditioner.rating_count %}{{ conditioner.rating_avg|floatformat:"1" }} з 5, ({{ conditioner.rating_count }}){% else %}-{% endif %}</dd></div>
+                <div><dt>Рейтинг</dt><dd>{% if review_rating_count %}{{ review_rating_avg|floatformat:"1" }} з 5, ({{ review_rating_count }}){% else %}-{% endif %}</dd></div>
             </dl>
         </article>
     </section>
@@ -195,8 +195,8 @@
         <div class="product-reviews" id="product-reviews">
             <h3>
                 Відгуки:
-                {% if conditioner.rating_count %}
-                    <span class="reviews-title-rating">★ {{ conditioner.rating_avg|floatformat:"1" }} · {{ conditioner.rating_count }}</span>
+                {% if review_rating_count %}
+                    <span class="reviews-title-rating">★ {{ review_rating_avg|floatformat:"1" }} · {{ review_rating_count }}</span>
                 {% endif %}
             </h3>
             <ul>

@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
-from ks_klimat_kh.seo import breadcrumb_schema, local_business_schema, product_schema
+from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
 from .forms import ConditionerOrderForm, ReviewForm
@@ -154,6 +154,7 @@ def conditioner_detail(request, slug):
     )
     contacts = CompanyInfo.objects.first()
     reviews = Review.objects.select_related("user").filter(conditioner=conditioner, is_superseded=False)
+    review_summary = reviews.filter(rating__isnull=False).aggregate(avg=Avg("rating"), count=Count("id"))
     order_form = ConditionerOrderForm(conditioner=conditioner)
     gallery_images = []
     if conditioner.main_image:
@@ -177,7 +178,7 @@ def conditioner_detail(request, slug):
                 order.source_page = request.path
                 order.client_ip = get_client_ip(request)
                 order.save()
-                notify_conditioner_order(order, request.path)
+                notify_conditioner_order(order, absolute_url(request, request.get_full_path()))
             messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
             return redirect("conditioner_detail", slug=conditioner.slug)
 
@@ -204,6 +205,8 @@ def conditioner_detail(request, slug):
             "gallery_images": gallery_images,
             "contacts": contacts,
             "reviews": reviews,
+            "review_rating_avg": review_summary["avg"],
+            "review_rating_count": review_summary["count"],
             "order_form": order_form,
         },
     )

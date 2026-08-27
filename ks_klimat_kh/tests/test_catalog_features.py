@@ -1,4 +1,5 @@
 import sys
+from decimal import Decimal
 from unittest import skipIf
 
 from django.contrib.auth import get_user_model
@@ -153,3 +154,21 @@ class ProductRatingCacheTests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.rating_count, 1)
         self.assertEqual(str(self.product.rating_avg), "4.00")
+
+    def test_product_page_uses_only_visible_reviews_when_cached_rating_is_stale(self):
+        Review.objects.create(conditioner=self.product, user=self.user, text="Visible review", rating=3)
+        Review.objects.create(
+            conditioner=self.product,
+            user=self.user,
+            text="Hidden duplicate",
+            rating=2,
+            is_superseded=True,
+        )
+        CatalogProduct.objects.filter(pk=self.product.pk).update(rating_avg=Decimal("2.50"), rating_count=2)
+
+        response = self.client.get(reverse("conditioner_detail", kwargs={"slug": self.product.slug}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["reviews"].count(), 1)
+        self.assertContains(response, "★ 3,0 · 1")
+        self.assertNotContains(response, "★ 2,5 · 2")
