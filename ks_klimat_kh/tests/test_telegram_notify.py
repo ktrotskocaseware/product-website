@@ -47,6 +47,24 @@ class TelegramNotifyTests(TestCase):
         req = mock_urlopen.call_args[0][0]
         payload = json.loads(req.data.decode("utf-8"))
         self.assertEqual(payload["text"], "Hello")
+        self.assertNotIn("reply_markup", payload)
+
+    @override_settings(
+        TELEGRAM_NOTIFICATIONS_ENABLED=True,
+        TELEGRAM_BOT_TOKEN="token",
+        TELEGRAM_ADMIN_CHAT_IDS=["12345"],
+    )
+    @patch("ks_klimat_kh.telegram_notify.request.urlopen")
+    def test_send_message_posts_reply_markup_to_telegram(self, mock_urlopen):
+        mock_urlopen.return_value.__enter__.return_value.read.return_value = b"{}"
+        reply_markup = {"keyboard": [[{"text": "Хочу консультацію"}]], "resize_keyboard": True}
+
+        send_message("Choose", chat_id=777, reply_markup=reply_markup)
+
+        req = mock_urlopen.call_args[0][0]
+        payload = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(payload["chat_id"], 777)
+        self.assertEqual(payload["reply_markup"], reply_markup)
 
     @override_settings(
         TELEGRAM_NOTIFICATIONS_ENABLED=False,

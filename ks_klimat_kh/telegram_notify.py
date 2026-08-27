@@ -25,7 +25,7 @@ def _is_enabled():
     )
 
 
-def send_message(text, chat_id=None):
+def send_message(text, chat_id=None, reply_markup=None):
     if not _is_enabled():
         raise TelegramDeliveryError("Telegram notifications are disabled or not configured.")
 
@@ -36,14 +36,15 @@ def send_message(text, chat_id=None):
         raise TelegramDeliveryError("Telegram target chat list is empty.")
 
     for target in target_chats:
-        payload = json.dumps(
-            {
-                "chat_id": target,
-                "text": text,
-                "parse_mode": "HTML",
-                "disable_web_page_preview": True,
-            }
-        ).encode("utf-8")
+        message = {
+            "chat_id": target,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if reply_markup is not None:
+            message["reply_markup"] = reply_markup
+        payload = json.dumps(message).encode("utf-8")
         req = request.Request(
             url,
             data=payload,

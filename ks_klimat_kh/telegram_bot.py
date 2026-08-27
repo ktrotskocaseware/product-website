@@ -1,8 +1,9 @@
 import json
+from html import escape
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
@@ -10,7 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from catalog.models import ConditionerOrder
 from ks_klimat_kh.models import TelegramUpdate
 from ks_klimat_kh.order_status import ORDER_STATUS_DONE, ORDER_STATUS_IN_PROGRESS, ORDER_STATUS_NEW, transition_order
-from ks_klimat_kh.telegram_notify import send_message
+from ks_klimat_kh.telegram_notify import enqueue_telegram_notification
 from service.models import BotLead, Order, ServiceOrder
 
 ORDER_MODEL_MAP = {
@@ -18,6 +19,22 @@ ORDER_MODEL_MAP = {
     "service": ServiceOrder,
     "catalog": ConditionerOrder,
 }
+
+CUSTOMER_MENU_MARKUP = {
+    "keyboard": [
+        [{"text": "Хочу консультацію"}],
+        [{"text": "Підібрати модель"}],
+    ],
+    "resize_keyboard": True,
+    "is_persistent": True,
+    "input_field_placeholder": "Оберіть, чим можемо допомогти",
+}
+
+CUSTOMER_HELP_TEXT = (
+    "Оберіть дію на клавіатурі нижче:\n"
+    "• <b>Хочу консультацію</b> — менеджер допоможе з вашим запитом.\n"
+    "• <b>Підібрати модель</b> — допоможемо обрати кондиціонер."
+)
 
 
 def _admin_ids():
@@ -35,7 +52,10 @@ def _is_admin(user_id):
 
 
 def _format_order_line(prefix, order):
-    return f"[{prefix} #{order.id}] {order.name} | {order.phone} | {order.status}"
+    return (
+        f"[{escape(prefix)} #{order.id}] {escape(order.name)} | "
+        f"{escape(order.phone)} | {escape(order.get_status_display())}"
+    )
 
 
 def _list_by_status(status):
@@ -45,36 +65,59 @@ def _list_by_status(status):
     return rows
 
 
-def _handle_assign(chat_id, text):
-    parts = text.split()
-    if len(parts) != 4:
-        send_message("Формат: /assign <home|service|catalog> <order_id> <@username>", chat_id=chat_id)
+def _enqueue_reply(chat_id, update_id, text, reply_markup=None):
+    return enqueue_telegram_notification(
+        "telegram_bot_reply",
+        f"telegram-reply:{update_id}",
+        text,
+        chat_id=chat_id,
+        telegram_update_id=update_id,
+        **({"reply_markup": reply_markup} if reply_markup is not None else {}),
+    )
+
+
+def _enqueue_customer_menu(chat_id, update_id, *, is_admin=False, welcome=False):
+    text = CUSTOMER_HELP_TEXT
+    if welcome:
+        text = "Вітаємо у боті КС Клімат! 👋\n\n" + text
+    if is_admin:
+        text += "\n\nКоманди менеджера: /new, /in_progress, /done, /assign."
+    return _enqueue_reply(chat_id, update_id, text, reply_markup=CUSTOMER_MENU_MARKUP)
+
+
+def _handle_assign(chat_id, update_id, arguments):
+    if len(arguments) != 3:
+        _enqueue_reply(chat_id, update_id, "Формат: /assign <home|service|catalog> <order_id> <@username>")
         return
 
-    _, order_type, order_id_raw, username_raw = parts
+    order_type, order_id_raw, username_raw = arguments
     order_type = order_type.lower()
     model = ORDER_MODEL_MAP.get(order_type)
     if not model:
-        send_message("Невірний тип заявки. Доступно: home, service, catalog.", chat_id=chat_id)
+        _enqueue_reply(chat_id, update_id, "Невірний тип заявки. Доступно: home, service, catalog.")
         return
     if not order_id_raw.isdigit():
-        send_message("order_id має бути числом.", chat_id=chat_id)
+        _enqueue_reply(chat_id, update_id, "order_id має бути числом.")
         return
 
     username = username_raw.lstrip("@")
     user_model = get_user_model()
     manager = user_model.objects.filter(username=username, is_active=True, is_staff=True).first()
     if not manager:
-        send_message("Менеджера з таким username не знайдено.", chat_id=chat_id)
+        _enqueue_reply(chat_id, update_id, "Менеджера з таким username не знайдено.")
         return
 
     order = model.objects.filter(id=int(order_id_raw)).first()
     if not order:
-        send_message("Заявку не знайдено.", chat_id=chat_id)
+        _enqueue_reply(chat_id, update_id, "Заявку не знайдено.")
         return
 
-    transition_order(order, ORDER_STATUS_IN_PROGRESS, manager=manager)
-    send_message(f"Призначено {manager.username} на заявку {order_type} #{order.id}.", chat_id=chat_id)
+    transition_order(order, ORDER_STATUS_IN_PROGRESS, manager=manager, source="telegram")
+    _enqueue_reply(
+        chat_id,
+        update_id,
+        f"Призначено {escape(manager.username)} на заявку {escape(order_type)} #{order.id}.",
+    )
 
 
 def _create_bot_lead(user_id, username, full_name, intent, text):
@@ -89,64 +132,79 @@ def _create_bot_lead(user_id, username, full_name, intent, text):
 
 def process_telegram_update(payload):
     update_id = payload.get("update_id")
-    if update_id is not None:
-        try:
-            with transaction.atomic():
-                TelegramUpdate.objects.create(update_id=update_id)
-        except IntegrityError:
+    if not isinstance(update_id, int) or isinstance(update_id, bool):
+        return
+
+    with transaction.atomic():
+        _, created = TelegramUpdate.objects.get_or_create(update_id=update_id)
+        if not created:
             return
 
-    message = payload.get("message") or {}
-    chat = message.get("chat") or {}
-    sender = message.get("from") or {}
+        message = payload.get("message") or {}
+        chat = message.get("chat") or {}
+        sender = message.get("from") or {}
 
-    chat_id = chat.get("id")
-    user_id = sender.get("id")
-    text = (message.get("text") or "").strip()
-    username = sender.get("username", "")
-    full_name = " ".join(part for part in [sender.get("first_name", ""), sender.get("last_name", "")] if part).strip()
+        chat_id = chat.get("id")
+        user_id = sender.get("id")
+        text = (message.get("text") or "").strip()
+        username = sender.get("username", "")
+        full_name = " ".join(
+            part for part in [sender.get("first_name", ""), sender.get("last_name", "")] if part
+        ).strip()
 
-    if not chat_id or not user_id or not text:
-        return
+        if not chat_id or not user_id or not text:
+            return
 
-    text_lower = text.lower()
-    if text_lower == "хочу консультацію":
-        lead = _create_bot_lead(user_id, username, full_name, BotLead.INTENT_CONSULT, text)
-        send_message(f"Дякуємо! Лід #{lead.id} на консультацію прийнято.", chat_id=chat_id)
-        return
-    if text_lower == "підібрати модель":
-        lead = _create_bot_lead(user_id, username, full_name, BotLead.INTENT_PICK_MODEL, text)
-        send_message(f"Дякуємо! Лід #{lead.id} на підбір моделі прийнято.", chat_id=chat_id)
-        return
+        text_lower = text.lower()
+        if text_lower == "хочу консультацію":
+            lead = _create_bot_lead(user_id, username, full_name, BotLead.INTENT_CONSULT, text)
+            _enqueue_reply(chat_id, update_id, f"Дякуємо! Лід #{lead.id} на консультацію прийнято.")
+            return
+        if text_lower == "підібрати модель":
+            lead = _create_bot_lead(user_id, username, full_name, BotLead.INTENT_PICK_MODEL, text)
+            _enqueue_reply(chat_id, update_id, f"Дякуємо! Лід #{lead.id} на підбір моделі прийнято.")
+            return
 
-    if not text.startswith("/"):
-        return
+        if not text.startswith("/"):
+            return
 
-    if not _is_admin(user_id):
-        send_message("Команди доступні лише адміну.", chat_id=chat_id)
-        return
+        command_token, *arguments = text.split()
+        command = command_token[1:].split("@", 1)[0].lower()
 
-    if text.startswith("/assign"):
-        _handle_assign(chat_id, text)
-        return
+        if command in {"start", "help"}:
+            _enqueue_customer_menu(
+                chat_id,
+                update_id,
+                is_admin=_is_admin(user_id),
+                welcome=command == "start",
+            )
+            return
 
-    if text.startswith("/new"):
-        rows = _list_by_status(ORDER_STATUS_NEW)
-    elif text.startswith("/in_progress"):
-        rows = _list_by_status(ORDER_STATUS_IN_PROGRESS)
-    elif text.startswith("/done"):
-        rows = _list_by_status(ORDER_STATUS_DONE)
-    else:
-        send_message("Доступні команди: /new, /in_progress, /done, /assign.", chat_id=chat_id)
-        return
+        if not _is_admin(user_id):
+            _enqueue_reply(chat_id, update_id, "Команди доступні лише адміну.")
+            return
 
-    if not rows:
-        send_message("Заявок не знайдено.", chat_id=chat_id)
-        return
+        if command == "assign":
+            _handle_assign(chat_id, update_id, arguments)
+            return
 
-    lines = ["Заявки:"]
-    lines.extend(_format_order_line(prefix, order) for prefix, order in rows[:15])
-    send_message("\n".join(lines), chat_id=chat_id)
+        if command == "new":
+            rows = _list_by_status(ORDER_STATUS_NEW)
+        elif command == "in_progress":
+            rows = _list_by_status(ORDER_STATUS_IN_PROGRESS)
+        elif command == "done":
+            rows = _list_by_status(ORDER_STATUS_DONE)
+        else:
+            _enqueue_reply(chat_id, update_id, "Доступні команди: /new, /in_progress, /done, /assign.")
+            return
+
+        if not rows:
+            _enqueue_reply(chat_id, update_id, "Заявок не знайдено.")
+            return
+
+        lines = ["Заявки:"]
+        lines.extend(_format_order_line(prefix, order) for prefix, order in rows[:15])
+        _enqueue_reply(chat_id, update_id, "\n".join(lines))
 
 
 @csrf_exempt
