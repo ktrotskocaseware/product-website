@@ -38,9 +38,10 @@ Create a backup daily and copy it to encrypted off-host storage:
 
 ```powershell
 .\scripts\backup_postgres.ps1 -BackupDirectory D:\secure-backups\ks-klimat
+.\scripts\backup_media.ps1 -BackupDirectory D:\secure-backups\ks-klimat
 ```
 
-The database backup does not include media. Back up the `media_data` Docker volume separately, or move media to versioned S3-compatible object storage.
+The database dump and media backup must be retained as one backup set. Move media to versioned S3-compatible object storage when a single Docker host is no longer appropriate.
 
 At least monthly, restore a copy to an isolated environment:
 
