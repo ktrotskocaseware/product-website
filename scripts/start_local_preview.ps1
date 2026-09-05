@@ -49,6 +49,14 @@ $env:PYTHONUTF8 = "1"
 $env:DJANGO_ENV = if ($env:DJANGO_ENV) { $env:DJANGO_ENV } else { "local" }
 $env:DEBUG = if ($env:DEBUG) { $env:DEBUG } else { "True" }
 $env:ALLOWED_HOSTS = "127.0.0.1,localhost,.trycloudflare.com"
+# The tunnel terminates TLS and forwards X-Forwarded-Proto, so tell Django to
+# trust it; otherwise Django thinks every request is plain HTTP and rejects
+# same-origin POSTs (login, OAuth, order forms) with a CSRF Origin mismatch.
+$env:SECURE_PROXY_SSL_HEADER_ENABLED = "True"
+# The tunnel hostname is a random *.trycloudflare.com subdomain every run, so
+# it can never be a fixed setting; trust the whole subdomain for CSRF's
+# Origin check the same way ALLOWED_HOSTS already does.
+$env:CSRF_TRUSTED_ORIGINS = "https://*.trycloudflare.com"
 $env:TELEGRAM_NOTIFICATIONS_ENABLED = if ($env:TELEGRAM_NOTIFICATIONS_ENABLED) { $env:TELEGRAM_NOTIFICATIONS_ENABLED } else { "False" }
 
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null

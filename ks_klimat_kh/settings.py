@@ -72,6 +72,13 @@ ALLOWED_HOSTS = env_list(
 if not DEBUG and (not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
     raise ImproperlyConfigured("ALLOWED_HOSTS must be explicitly set and non-empty in production.")
 
+# Empty by default everywhere: CSRF's Origin check only trusts a request's own
+# scheme+host unless explicitly told otherwise here. Needed for the local
+# Cloudflare Tunnel preview (a random *.trycloudflare.com subdomain each run)
+# and for any other reverse proxy that serves the site under a different
+# public hostname than Django itself sees.
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", [])
+
 
 def load_google_oauth_app(base_dir):
     client_id = os.getenv("GOOGLE_OAUTH2_CLIENT_ID", "")
@@ -297,6 +304,9 @@ RATE_LIMITING_ENABLED = env_bool("RATE_LIMITING_ENABLED", "True")
 if not DEBUG and RATE_LIMITING_ENABLED and not REDIS_URL:
     raise ImproperlyConfigured("REDIS_URL is required in production when rate limiting is enabled.")
 
+LEAD_RESPONSE_TIME_TEXT = os.getenv("LEAD_RESPONSE_TIME_TEXT", "протягом 15 хвилин у робочий час")
+HEADER_PHONE = os.getenv("HEADER_PHONE", "")
+
 USE_X_FORWARDED_FOR = env_bool("USE_X_FORWARDED_FOR", "False")
 TRUST_PROXY_HEADERS = env_bool("TRUST_PROXY_HEADERS", "False")
 TELEGRAM_NOTIFICATIONS_ENABLED = env_bool("TELEGRAM_NOTIFICATIONS_ENABLED", "False")
@@ -305,9 +315,21 @@ TELEGRAM_ADMIN_CHAT_IDS = env_list("TELEGRAM_ADMIN_CHAT_IDS", [])
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
 TELEGRAM_WEBHOOK_MAX_BYTES = env_int("TELEGRAM_WEBHOOK_MAX_BYTES", 65536)
 NOTIFICATION_OUTBOX_LEASE_SECONDS = env_int("NOTIFICATION_OUTBOX_LEASE_SECONDS", 300)
+NOTIFICATION_OUTBOX_MAX_ATTEMPTS = env_int("NOTIFICATION_OUTBOX_MAX_ATTEMPTS", 8)
+if NOTIFICATION_OUTBOX_MAX_ATTEMPTS <= 0:
+    raise ImproperlyConfigured("NOTIFICATION_OUTBOX_MAX_ATTEMPTS must be greater than zero.")
 INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN", "")
+SERVICE_COMMANDS_ENABLED = env_bool("SERVICE_COMMANDS_ENABLED", "False")
+TELEGRAM_SERVICE_COMMAND_URL = os.getenv("TELEGRAM_SERVICE_COMMAND_URL", "")
+TELEGRAM_SERVICE_TOKEN = os.getenv("TELEGRAM_SERVICE_TOKEN", "")
 if MICROSERVICES_ENABLED and SERVICE_ROLE == "backend" and not INTERNAL_SERVICE_TOKEN:
     raise ImproperlyConfigured("INTERNAL_SERVICE_TOKEN is required for the backend microservice.")
+if (
+    MICROSERVICES_ENABLED
+    and SERVICE_ROLE == "backend"
+    and (not TELEGRAM_SERVICE_COMMAND_URL or not TELEGRAM_SERVICE_TOKEN)
+):
+    raise ImproperlyConfigured("Telegram service command URL and token are required for the backend microservice.")
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", "True")
@@ -316,8 +338,14 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 31536000)
     SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", "False")
     SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", "False")
-    if env_bool("SECURE_PROXY_SSL_HEADER_ENABLED", "False"):
-        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Always an explicit opt-in via the env var, in production or not: a reverse
+# proxy that terminates TLS (Cloudflare Tunnel in local preview, a real proxy
+# in production) must tell Django the original request was HTTPS, or
+# request.is_secure()/request.scheme is wrong and secure cookies, redirects,
+# and CSRF's own-origin check silently break.
+if env_bool("SECURE_PROXY_SSL_HEADER_ENABLED", "False"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 LOGGING = {
     "version": 1,

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -87,6 +88,21 @@ class ReviewEndpointHardeningTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Review.objects.create(conditioner=self.product, user=self.user, text="bad", rating=6)
 
+    def test_concurrent_duplicate_review_returns_friendly_message_not_500(self):
+        """Simulate two requests racing past the `.exists()` pre-check: a row
+        already exists by the time `review.save()` runs, so the partial unique
+        constraint raises IntegrityError, which the view must turn into a
+        redirect with a user-facing message rather than a 500."""
+        self.client.force_login(self.user)
+        Review.objects.create(conditioner=self.product, user=self.user, text="existing", rating=5)
+
+        with patch("catalog.views.Review.objects.filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = False
+            response = self.client.post(reverse("add_review", args=[self.product.id]), {"text": "second", "rating": 4})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Review.objects.filter(conditioner=self.product, user=self.user).count(), 1)
+
 
 class OrderAndRateLimitHardeningTests(TestCase):
     def test_product_without_colors_can_be_ordered(self):
@@ -125,8 +141,6 @@ class NotificationOutboxHardeningTests(TestCase):
             payload={"text": "hello"},
         )
 
-        from django.core.management import call_command
-
         call_command("process_notification_outbox")
 
         notification = NotificationOutbox.objects.get()
@@ -134,6 +148,28 @@ class NotificationOutboxHardeningTests(TestCase):
         self.assertEqual(notification.attempt_count, 1)
         self.assertIsNone(notification.sent_at)
         mock_urlopen.assert_called()
+
+    @override_settings(
+        NOTIFICATION_OUTBOX_MAX_ATTEMPTS=2,
+        TELEGRAM_NOTIFICATIONS_ENABLED=True,
+        TELEGRAM_BOT_TOKEN="token",
+        TELEGRAM_ADMIN_CHAT_IDS=["12345"],
+    )
+    @patch("ks_klimat_kh.telegram_notify.request.urlopen", side_effect=URLError("permanent failure"))
+    def test_notification_stops_retrying_after_attempt_limit(self, mock_urlopen):
+        notification = NotificationOutbox.objects.create(
+            event_type="test",
+            deduplication_key="test:permanent-failure",
+            payload={"text": "hello"},
+            attempt_count=1,
+        )
+
+        call_command("process_notification_outbox")
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, NotificationOutbox.STATUS_FAILED)
+        self.assertEqual(notification.attempt_count, 2)
+        mock_urlopen.assert_called_once()
 
 
 @override_settings(

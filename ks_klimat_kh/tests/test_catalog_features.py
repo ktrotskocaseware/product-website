@@ -88,14 +88,9 @@ class CatalogFeatureTests(TestCase):
         self.assertIn(self.ac_in.id, ids)
         self.assertNotIn(self.ac_out.id, ids)
 
-    def test_compare_page_displays_selected_models(self):
-        response = self.client.get(
-            reverse("compare_conditioners"),
-            {"ids": [str(self.ac_in.id), str(self.ac_out.id)]},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "AC Inverter")
-        self.assertContains(response, "AC Normal")
+    def test_compare_url_redirects_to_catalog(self):
+        response = self.client.get(reverse("catalog") + "compare/")
+        self.assertRedirects(response, reverse("catalog"), status_code=301)
 
     def test_primary_offer_is_loaded_once_for_amount_and_currency(self):
         product = CatalogProduct.objects.get(pk=self.ac_in.pk)

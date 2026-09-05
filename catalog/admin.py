@@ -11,6 +11,7 @@ from .models import (
     Color,
     Company,
     ConditionerOrder,
+    ExchangeRate,
     Review,
 )
 
@@ -19,6 +20,20 @@ from .models import (
 class CompanyAdmin(admin.ModelAdmin):
     list_display = ("name",)
     search_fields = ("name",)
+
+
+@admin.register(ExchangeRate)
+class ExchangeRateAdmin(admin.ModelAdmin):
+    list_display = ("currency", "rate_to_uah", "updated_at")
+    list_editable = ("rate_to_uah",)
+
+    def has_add_permission(self, request):
+        # Rows are seeded by migration for every supported foreign currency;
+        # admins only ever edit the rate, never add or remove a currency here.
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Color)

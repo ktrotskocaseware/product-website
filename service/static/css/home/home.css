@@ -13,6 +13,42 @@
 }
 
 
+.hero-subtitle {
+    max-width: 720px;
+    margin: 0 auto 8px;
+    text-align: center;
+    color: #1f2937;
+    font-size: 18px;
+}
+
+.hero-cta-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin: 50px auto;
+}
+
+.hero-cta-group .cta-button {
+    margin: 0;
+}
+
+.cta-button-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    color: #0d7fe1;
+    border: 2px solid #0d7fe1;
+    text-decoration: none;
+}
+
+.cta-button-secondary:hover,
+.cta-button-secondary:focus-visible {
+    background: #eef5ff;
+}
+
 /* Стилі для .service-offerings */
 .service-offerings {
     display: grid;
@@ -427,7 +463,6 @@
 .why-us-cta:hover,
 .why-us-cta:focus {
     background: #0a6cc0;
-    outline: none;
 }
 
 .why-us-proof {

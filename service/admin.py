@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.html import format_html
 
 from ks_klimat_kh.admin_mixins import AssignmentFilter, FreshnessFilter, OrderWorkflowAdminMixin
 
@@ -8,6 +9,7 @@ from .models import AirConditioningService, BotLead, Order, ServiceOrder, Servic
 @admin.register(AirConditioningService)
 class AirConditioningServiceAdmin(admin.ModelAdmin):
     list_display = ("service_name", "service_price", "price_from", "currency")
+    list_editable = ("service_price", "price_from", "currency")
     search_fields = ("service_name",)
     list_filter = ("currency",)
 
@@ -90,8 +92,30 @@ class ServiceOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
 
 @admin.register(BotLead)
 class BotLeadAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "intent", "telegram_user_id", "telegram_username", "full_name", "status", "manager")
+    list_display = (
+        "created_at",
+        "intent",
+        "telegram_user_id",
+        "telegram_username",
+        "full_name",
+        "status",
+        "manager",
+        "telegram_dialog_link",
+    )
     list_filter = ("intent", "status", "manager", "created_at")
     search_fields = ("telegram_username", "full_name", "message", "telegram_user_id")
     list_editable = ("status", "manager")
     list_display_links = ("telegram_user_id",)
+    readonly_fields = ("telegram_dialog_link",)
+    fieldsets = (
+        ("Client", {"fields": ("telegram_user_id", "telegram_username", "telegram_dialog_link", "full_name")}),
+        ("Request", {"fields": ("intent", "message")}),
+        ("Workflow", {"fields": ("status", "manager")}),
+    )
+
+    @admin.display(description="Telegram")
+    def telegram_dialog_link(self, obj):
+        if not obj.telegram_username:
+            return "-"
+        url = f"https://t.me/{obj.telegram_username}"
+        return format_html('<a href="{}" target="_blank" rel="noopener">Написати @{}</a>', url, obj.telegram_username)

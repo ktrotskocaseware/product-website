@@ -35,13 +35,24 @@ def record_status_event(order, previous_status, new_status, *, actor=None, sourc
 
 @transaction.atomic
 def transition_order(order, status, manager=None, *, actor=None, source="system"):
-    previous_status = order.status
-    order.status = status
+    """Lock the current row before transitioning so a concurrent update cannot be
+    silently overwritten by a caller holding a stale in-memory instance."""
+    model = type(order)
+    locked_order = model.objects.select_for_update().get(pk=order.pk)
+    previous_status = locked_order.status
+    locked_order.status = status
     if manager is not None:
-        order.manager = manager
-    order.save()
-    record_status_event(order, previous_status, status, actor=actor, source=source)
-    return order
+        locked_order.manager = manager
+    locked_order.save()
+    record_status_event(locked_order, previous_status, status, actor=actor, source=source)
+
+    order.status = locked_order.status
+    order.manager_id = locked_order.manager_id
+    if hasattr(locked_order, "completed_at"):
+        order.completed_at = locked_order.completed_at
+    if hasattr(locked_order, "updated_at"):
+        order.updated_at = locked_order.updated_at
+    return locked_order
 
 
 def transition_queryset(queryset, status, manager=None, *, actor=None, source="system"):

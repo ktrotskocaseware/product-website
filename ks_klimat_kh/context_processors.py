@@ -3,6 +3,22 @@ from django.conf import settings
 from company_info.models import CompanyInfo
 
 
+def format_phone_for_display_and_tel(phone):
+    """Return (display_text, tel_href_digits) for a raw contact phone string,
+    formatting recognisable Ukrainian numbers and leaving others as-is."""
+    phone = (phone or "").strip()
+    phone_digits = "".join(char for char in phone if char.isdigit())
+    phone_href = f"+{phone_digits}" if phone.startswith("+") else phone_digits
+    phone_display = phone
+
+    if phone_digits.startswith("380") and len(phone_digits) == 12:
+        phone_display = f"+380 {phone_digits[3:5]} {phone_digits[5:8]} {phone_digits[8:10]} {phone_digits[10:12]}"
+    elif phone_digits.startswith("0") and len(phone_digits) == 10:
+        phone_display = f"{phone_digits[0:3]} {phone_digits[3:6]} {phone_digits[6:8]} {phone_digits[8:10]}"
+
+    return phone_display, phone_href
+
+
 def site_metadata(request):
     site_url = getattr(settings, "SITE_URL", "").rstrip("/")
     if not site_url and request is not None:
@@ -26,15 +42,8 @@ def site_metadata(request):
 
 def company_contacts(request):
     contacts = CompanyInfo.objects.first()
-    phone = contacts.phone.strip() if contacts and contacts.phone else ""
-    phone_digits = "".join(char for char in phone if char.isdigit())
-    phone_href = f"+{phone_digits}" if phone.startswith("+") else phone_digits
-    phone_display = phone
-
-    if phone_digits.startswith("380") and len(phone_digits) == 12:
-        phone_display = f"+380 {phone_digits[3:5]} {phone_digits[5:8]} {phone_digits[8:10]} {phone_digits[10:12]}"
-    elif phone_digits.startswith("0") and len(phone_digits) == 10:
-        phone_display = f"{phone_digits[0:3]} {phone_digits[3:6]} {phone_digits[6:8]} {phone_digits[8:10]}"
+    phone = contacts.phone.strip() if contacts and contacts.phone else getattr(settings, "HEADER_PHONE", "")
+    phone_display, phone_href = format_phone_for_display_and_tel(phone)
 
     return {
         "header_contacts": contacts,

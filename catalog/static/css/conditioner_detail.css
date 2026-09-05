@@ -17,7 +17,6 @@
 .product-back:hover,
 .product-back:focus {
   color: #0a5fb2;
-  outline: none;
 }
 
 .product-hero {
@@ -150,7 +149,6 @@
 .product-rating-link:hover,
 .product-rating-link:focus {
   background: #dbeafe;
-  outline: none;
 }
 
 .product-price {
@@ -159,6 +157,13 @@
   font-size: 36px;
   line-height: 1.1;
   font-weight: 800;
+}
+
+.product-price .price-original {
+  display: block;
+  color: #64748b;
+  font-size: 18px;
+  font-weight: 500;
 }
 
 .product-highlights {
@@ -186,8 +191,7 @@
 }
 
 .product-highlight-icon svg,
-.add-to-cart-button svg,
-.compare-action svg {
+.add-to-cart-button svg {
   width: 24px;
   height: 24px;
   fill: none;
@@ -247,12 +251,11 @@
 
 .product-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
-.add-to-cart-button,
-.compare-action {
+.add-to-cart-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,9 +267,6 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-}
-
-.add-to-cart-button {
   border: 1px solid #0d7fe1;
   background: linear-gradient(135deg, #0d7fe1, #2563eb);
   color: #fff;
@@ -276,19 +276,6 @@
 .add-to-cart-button:hover,
 .add-to-cart-button:focus {
   background: #0a6cc0;
-  outline: none;
-}
-
-.compare-action {
-  border: 1px solid #0d7fe1;
-  background: #fff;
-  color: #0d7fe1;
-}
-
-.compare-action:hover,
-.compare-action:focus {
-  background: #eef5ff;
-  outline: none;
 }
 
 .product-info-grid {
@@ -314,6 +301,12 @@
   margin: 0 0 18px;
   color: #111827;
   font-size: 24px;
+}
+
+.product-panel-note {
+  margin: 12px 0 0;
+  color: #64748b;
+  font-size: 14px;
 }
 
 .reviews-title-rating {
@@ -345,6 +338,32 @@
 
 .product-specs div:nth-child(odd) {
   background: #f8fbff;
+}
+
+.package-contents-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.package-contents-list li {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(0, 1.5fr);
+  gap: 18px;
+  padding: 9px 12px;
+}
+
+.package-contents-list li:nth-child(odd) {
+  background: #f8fbff;
+}
+
+.package-contents-role {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.package-contents-name {
+  color: #0f172a;
 }
 
 .product-specs dt {

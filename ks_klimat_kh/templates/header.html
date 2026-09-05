@@ -7,7 +7,18 @@
         </a>
 
         <div class="nav-right">
-            <ul class="nav-menu">
+            <button
+                type="button"
+                class="nav-toggle"
+                id="nav-toggle"
+                aria-expanded="false"
+                aria-controls="primary-nav-menu"
+            >
+                <span class="nav-toggle-icon" aria-hidden="true"></span>
+                <span class="nav-toggle-label">Меню</span>
+            </button>
+
+            <ul class="nav-menu" id="primary-nav-menu">
                 <li class="nav-item"><a href="{% url 'home' %}" class="nav-link">Головна</a></li>
                 <li class="nav-item"><a href="{% url 'catalog' %}" class="nav-link">Каталог</a></li>
                 <li class="nav-item"><a href="{% url 'service' %}" class="nav-link">Послуги</a></li>

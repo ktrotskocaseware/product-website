@@ -5,14 +5,13 @@ from django.shortcuts import redirect, render
 
 from catalog.models import Company
 from company_info.models import CompanyInfo
+from ks_klimat_kh.lead_messages import build_order_confirmation_message
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
 from ks_klimat_kh.seo import absolute_url, local_business_schema
 from ks_klimat_kh.telegram_notify import notify_home_order, notify_service_order
 
 from .forms import OrderForm, ServiceOrderForm
 from .models import AirConditioningService, Order, ServiceOrder, ServiceOrderItem
-
-ORDER_ACCEPTED_MESSAGE = "Дякуємо за звернення. Наш менеджер зв’яжеться з вами найближчим часом."
 
 
 def service(request):
@@ -50,7 +49,7 @@ def service(request):
                     ]
                 )
                 notify_service_order(order, absolute_url(request, request.get_full_path()))
-            messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
+            messages.success(request, build_order_confirmation_message(order.id), extra_tags="toast-order-accepted")
             return redirect("service")
 
     return render(
@@ -92,7 +91,7 @@ def home(request):
                     client_ip=get_client_ip(request),
                 )
                 notify_home_order(order, absolute_url(request, request.get_full_path()))
-            messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
+            messages.success(request, build_order_confirmation_message(order.id), extra_tags="toast-order-accepted")
             return redirect("home")
 
     return render(

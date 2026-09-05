@@ -17,7 +17,8 @@
 {% block content %}
 
 <div class="hero">
-    <h1 class="page-title">Комплексне чищення кондиціонерів в Харкові</h1>
+    <h1 class="page-title">Кондиціонери в Харкові: продаж, встановлення і чищення</h1>
+    <p class="hero-subtitle">Підберемо і встановимо кондиціонер під ваше приміщення або приведемо до ладу той, що вже є.</p>
 
     <div class="service-offerings">
         <div class="service-offering">
@@ -34,7 +35,10 @@
         </div>
     </div>
 
-    <button class="cta-button" id="show-popup-button">Замовити послугу</button>
+    <div class="hero-cta-group">
+        <button class="cta-button" id="show-popup-button">Замовити послугу</button>
+        <a class="cta-button cta-button-secondary" href="{% url 'catalog' %}">Підібрати кондиціонер</a>
+    </div>
     <div id="popup-container" class="popup {% if form.errors %}is-open{% endif %}" role="dialog" aria-modal="true" aria-labelledby="home-order-title">
         <div class="popup-content">
             <form method="post" action="{% url 'home' %}" id="order-form">
@@ -64,7 +68,7 @@
                     </label>
                 </fieldset>
                 {% if form.option.errors %}<div class="form-errors">{{ form.option.errors }}</div>{% endif %}
-                <button type="submit" class="submit-button">Відправити</button>
+                <button type="submit" class="submit-button">Надіслати заявку</button>
             </form>
             <button class="close-button" id="close-popup-button" aria-label="Закрити форму">×</button>
         </div>

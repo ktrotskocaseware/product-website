@@ -1,7 +1,6 @@
 from datetime import timedelta
 from uuid import uuid4
 
-from django.apps import apps
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
@@ -9,6 +8,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ks_klimat_kh.models import NotificationOutbox
+from ks_klimat_kh.notification_lifecycle import mark_related_reminder
+from ks_klimat_kh.service_commands import ServiceCommandDeliveryError, dispatch_telegram_notification
 from ks_klimat_kh.telegram_notify import TelegramDeliveryError, send_message
 
 
@@ -28,27 +29,31 @@ class Command(BaseCommand):
         failed = 0
         for notification in self._claim_pending(options["limit"], options["lease_seconds"]):
             try:
-                chat_id = notification.payload.get("chat_id")
-                reply_markup = notification.payload.get("reply_markup")
-                if reply_markup is None:
-                    if chat_id is None:
-                        send_message(notification.payload["text"])
-                    else:
-                        send_message(notification.payload["text"], chat_id=chat_id)
+                if settings.SERVICE_COMMANDS_ENABLED:
+                    dispatch_telegram_notification(notification)
                 else:
-                    send_message(
-                        notification.payload["text"],
-                        chat_id=chat_id,
-                        reply_markup=reply_markup,
-                    )
-            except (KeyError, TelegramDeliveryError) as exc:
+                    chat_id = notification.payload.get("chat_id")
+                    reply_markup = notification.payload.get("reply_markup")
+                    if reply_markup is None:
+                        if chat_id is None:
+                            send_message(notification.payload["text"])
+                        else:
+                            send_message(notification.payload["text"], chat_id=chat_id)
+                    else:
+                        send_message(
+                            notification.payload["text"],
+                            chat_id=chat_id,
+                            reply_markup=reply_markup,
+                        )
+            except (KeyError, TelegramDeliveryError, ServiceCommandDeliveryError) as exc:
                 if notification.mark_failed(exc):
                     failed += 1
             else:
-                with transaction.atomic():
-                    if notification.mark_sent():
-                        self._mark_related_reminder(notification)
-                        sent += 1
+                if not settings.SERVICE_COMMANDS_ENABLED:
+                    with transaction.atomic():
+                        if notification.mark_sent():
+                            mark_related_reminder(notification)
+                            sent += 1
         self.stdout.write(self.style.SUCCESS(f"Outbox processed: sent={sent}, failed={failed}"))
 
     def _claim_pending(self, limit, lease_seconds=None):
@@ -89,23 +94,3 @@ class Command(BaseCommand):
                     updated_at=now,
                 )
             return list(NotificationOutbox.objects.filter(lease_token=lease_token).order_by("created_at"))
-
-    def _mark_related_reminder(self, notification):
-        model_label = notification.payload.get("model_label")
-        object_id = notification.payload.get("object_id")
-        reminder_field = notification.payload.get("reminder_field")
-        if not (model_label and object_id and reminder_field):
-            return
-        try:
-            app_label, model_name = model_label.split(".", 1)
-            model = apps.get_model(app_label, model_name)
-        except (LookupError, ValueError):
-            return
-        if not hasattr(model, reminder_field):
-            return
-        model.objects.filter(id=object_id, **{f"{reminder_field}__isnull": True}).update(
-            **{
-                reminder_field: timezone.now(),
-                "updated_at": timezone.now(),
-            }
-        )

@@ -3,10 +3,38 @@ from django.contrib import admin
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 
-from ks_klimat_kh.models import OrderStatusEvent, TelegramManager
+from ks_klimat_kh.models import NotificationOutbox, OrderStatusEvent, TelegramManager
 from ks_klimat_kh.order_status import ORDER_STATUS_CHOICES
 
 STATUS_LABELS = dict(ORDER_STATUS_CHOICES)
+
+
+@admin.register(NotificationOutbox)
+class NotificationOutboxAdmin(admin.ModelAdmin):
+    list_display = ("id", "event_type", "status", "attempt_count", "created_at", "updated_at")
+    list_filter = ("status", "event_type", "created_at")
+    search_fields = ("=id", "deduplication_key", "last_error")
+    readonly_fields = (
+        "event_type",
+        "deduplication_key",
+        "payload",
+        "status",
+        "attempt_count",
+        "next_attempt_at",
+        "lease_expires_at",
+        "lease_token",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "sent_at",
+    )
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(OrderStatusEvent)

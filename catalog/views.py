@@ -1,8 +1,6 @@
-from urllib.parse import urlencode
-
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,22 +8,34 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
+from ks_klimat_kh.lead_messages import build_order_confirmation_message
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
 from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
 from .forms import ConditionerOrderForm, ReviewForm
-from .models import CatalogProduct, Color, Company, Review
+from .models import CatalogProduct, CatalogProductComponent, Color, Company, Review
 
-ORDER_ACCEPTED_MESSAGE = "Дякуємо за звернення. Наш менеджер зв’яжеться з вами найближчим часом."
+PUBLIC_CATALOG_PRODUCT_TYPES = CatalogProduct.PUBLIC_TYPES
 
-PUBLIC_CATALOG_PRODUCT_TYPES = (
-    CatalogProduct.TYPE_AIR_CONDITIONER,
-    CatalogProduct.TYPE_AIR_CONDITIONER_SET,
-    CatalogProduct.TYPE_MULTI_SPLIT,
-    CatalogProduct.TYPE_SEMI_INDUSTRIAL,
-    CatalogProduct.TYPE_HEAT_PUMP,
-)
+# Whitelisted sort options only: the "sort" query value is never interpolated
+# into a query string, so an unrecognised value simply falls back to the
+# default ordering instead of raising or reaching the database unescaped.
+SORT_CHOICES = [
+    ("", "За замовчуванням"),
+    ("popularity", "За популярністю"),
+    ("price_asc", "Спочатку дешевші"),
+    ("price_desc", "Спочатку дорожчі"),
+    ("rating", "За рейтингом"),
+    ("area", "За площею"),
+]
+SORT_DB_ORDERING = {
+    # No dedicated sales/views counter exists yet, so "popularity" uses the
+    # review count as the closest available proxy.
+    "popularity": ("-rating_count", "-rating_avg", "name"),
+    "rating": ("-rating_avg", "-rating_count", "name"),
+    "area": ("recommended_area_m2", "name"),
+}
 
 
 def catalog(request):
@@ -39,6 +49,9 @@ def catalog(request):
     rating_filter = request.GET.get("rating", "")
     area_min = request.GET.get("area_min", "")
     area_max = request.GET.get("area_max", "")
+    sort = request.GET.get("sort", "")
+    if sort not in SORT_DB_ORDERING and sort not in ("price_asc", "price_desc"):
+        sort = ""
     page_number = request.GET.get("page", 1)
 
     conditioners = (
@@ -82,6 +95,20 @@ def catalog(request):
 
     if color_filter:
         conditioners = conditioners.distinct()
+
+    if sort in SORT_DB_ORDERING:
+        conditioners = conditioners.order_by(*SORT_DB_ORDERING[sort])
+    elif sort in ("price_asc", "price_desc"):
+        # Sort by the UAH-converted price so products priced in USD/EUR are
+        # not compared against UAH prices as if the numbers were the same
+        # currency. A foreign price with no configured exchange rate cannot
+        # be placed fairly, so it is treated like "no price" and sorts last.
+        conditioners = list(conditioners)
+        priced = [item for item in conditioners if item.primary_price_uah is not None]
+        unpriced = [item for item in conditioners if item.primary_price_uah is None]
+        priced.sort(key=lambda item: item.primary_price_uah, reverse=(sort == "price_desc"))
+        conditioners = priced + unpriced
+
     pagination_params = request.GET.copy()
     pagination_params.pop("page", None)
 
@@ -129,6 +156,8 @@ def catalog(request):
             "rating_filter": rating_filter,
             "area_min": area_min,
             "area_max": area_max,
+            "sort": sort,
+            "sort_choices": SORT_CHOICES,
             "pagination_query": pagination_params.urlencode(),
             "contacts": contacts,
             "colors": colors,
@@ -145,6 +174,49 @@ def catalog(request):
             "structured_data": local_business_schema(request, contacts),
         },
     )
+
+
+COMPONENT_ROLE_ORDER = {"indoor": 0, "outdoor": 1, "panel": 2, "remote": 3, "option": 4}
+COMPONENT_ROLE_LABELS = {
+    "indoor": "Внутрішній блок",
+    "outdoor": "Зовнішній блок",
+    "panel": "Панель керування",
+    "remote": "Пульт керування",
+    "option": "Додатково",
+}
+
+
+def _package_contents(conditioner):
+    """Human-readable "what's in the box" list for a set/system product. The
+    underlying component rows are internal (not sold on their own, no price
+    of their own), so only their role and name are shown to the customer."""
+    components = (
+        conditioner.components.exclude(role=CatalogProductComponent.ROLE_COMPATIBLE_ACCESSORY)
+        .select_related("component_product")
+        .all()
+    )
+    ordered = sorted(
+        components, key=lambda item: (COMPONENT_ROLE_ORDER.get(item.role, 99), item.component_product.name)
+    )
+    return [
+        {
+            "role_label": COMPONENT_ROLE_LABELS.get(item.role, item.get_role_display()),
+            "name": item.component_product.name,
+            "quantity": item.quantity,
+        }
+        for item in ordered
+    ]
+
+
+def _compatible_accessories(conditioner):
+    """Accessories sold as their own catalog entry (e.g. a central
+    controller) that a customer can additionally buy for this product,
+    distinct from _package_contents: these are never bundled into the
+    price and are not "in the box"."""
+    links = conditioner.components.filter(
+        role=CatalogProductComponent.ROLE_COMPATIBLE_ACCESSORY,
+    ).select_related("component_product")
+    return [link.component_product for link in links.order_by("component_product__name")]
 
 
 def conditioner_detail(request, slug):
@@ -179,7 +251,7 @@ def conditioner_detail(request, slug):
                 order.client_ip = get_client_ip(request)
                 order.save()
                 notify_conditioner_order(order, absolute_url(request, request.get_full_path()))
-            messages.success(request, ORDER_ACCEPTED_MESSAGE, extra_tags="toast-order-accepted")
+            messages.success(request, build_order_confirmation_message(order.id), extra_tags="toast-order-accepted")
             return redirect("conditioner_detail", slug=conditioner.slug)
 
     return render(
@@ -208,6 +280,8 @@ def conditioner_detail(request, slug):
             "review_rating_avg": review_summary["avg"],
             "review_rating_count": review_summary["count"],
             "order_form": order_form,
+            "package_contents": _package_contents(conditioner),
+            "compatible_accessories": _compatible_accessories(conditioner),
         },
     )
 
@@ -239,8 +313,13 @@ def add_review(request, conditioner_id):
             review = form.save(commit=False)
             review.conditioner = conditioner
             review.user = request.user
-            review.save()
-            messages.success(request, "Відгук додано.")
+            try:
+                with transaction.atomic():
+                    review.save()
+            except IntegrityError:
+                messages.error(request, "Ви вже залишили відгук для цього товару.")
+            else:
+                messages.success(request, "Відгук додано.")
         else:
             for field, errors in form.errors.items():
                 field_label = form.fields.get(field).label if field in form.fields else field
@@ -248,39 +327,3 @@ def add_review(request, conditioner_id):
                     messages.error(request, f"{field_label}: {error}")
 
     return redirect("conditioner_detail", slug=conditioner.slug)
-
-
-def compare_conditioners(request):
-    contacts = CompanyInfo.objects.first()
-    ids = request.GET.getlist("ids")
-    parsed_ids = [int(i) for i in ids if i.isdigit()]
-    conditioners = list(
-        CatalogProduct.objects.select_related("brand")
-        .prefetch_related("colors", "prices", "images")
-        .public()
-        .filter(id__in=parsed_ids)[:4]
-    )
-    id_position = {item_id: index for index, item_id in enumerate(parsed_ids)}
-    conditioners.sort(key=lambda item: id_position.get(item.id, 999))
-
-    for conditioner in conditioners:
-        remaining_ids = [item_id for item_id in parsed_ids if item_id != conditioner.id]
-        if remaining_ids:
-            conditioner.compare_remove_url = (
-                f"{reverse('compare_conditioners')}?{urlencode({'ids': remaining_ids}, doseq=True)}"
-            )
-        else:
-            conditioner.compare_remove_url = reverse("catalog")
-
-    return render(
-        request,
-        "catalog/compare.html",
-        {
-            "title": "Compare",
-            "seo_title": "Порівняння кондиціонерів | KS KLIMAT KH",
-            "seo_description": "Порівняння обраних моделей кондиціонерів за ціною, типом, площею, гарантією та наявністю.",
-            "seo_noindex": True,
-            "contacts": contacts,
-            "conditioners": conditioners,
-        },
-    )

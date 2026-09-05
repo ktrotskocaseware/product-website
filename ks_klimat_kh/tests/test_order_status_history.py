@@ -75,6 +75,30 @@ class OrderStatusHistoryTests(TestCase):
 
         self.assertFalse(OrderStatusEvent.objects.exists())
 
+    def test_transition_locks_row_against_stale_instance_overwrite(self):
+        """A manager loads an order, then a second transition (e.g. a Telegram
+        button handler) runs against a stale in-memory copy of the same row.
+        transition_order must lock and re-read the current row so the stale
+        transition cannot silently erase the first transition's manager
+        assignment, and so its audit event records the real previous status
+        instead of the stale one still held in memory."""
+        order = self.create_orders()[0]
+        stale_copy = Order.objects.get(pk=order.pk)
+
+        transition_order(order, ORDER_STATUS_IN_PROGRESS, manager=self.manager, source="system")
+        transition_order(stale_copy, ORDER_STATUS_DONE, source="system")
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, ORDER_STATUS_DONE)
+        self.assertEqual(order.manager, self.manager)
+
+        events = list(OrderStatusEvent.objects.order_by("id"))
+        self.assertEqual(len(events), 2)
+        self.assertEqual(events[0].previous_status, "new")
+        self.assertEqual(events[0].new_status, ORDER_STATUS_IN_PROGRESS)
+        self.assertEqual(events[1].previous_status, ORDER_STATUS_IN_PROGRESS)
+        self.assertEqual(events[1].new_status, ORDER_STATUS_DONE)
+
     def test_direct_admin_save_records_status_change(self):
         order = self.create_orders()[0]
         request = RequestFactory().post("/admin/service/order/1/change/")

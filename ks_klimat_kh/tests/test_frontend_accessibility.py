@@ -48,6 +48,7 @@ class FaqAccessibilityTests(TestCase):
         response = self.client.get(reverse("home"))
 
         self.assertContains(response, 'class="faq-question"', count=5)
-        self.assertContains(response, 'aria-expanded="false"', count=5)
+        # 5 FAQ toggles plus the header's mobile nav toggle button.
+        self.assertContains(response, 'aria-expanded="false"', count=6)
         self.assertContains(response, 'aria-controls="faq-answer-1"')
         self.assertContains(response, 'id="faq-answer-1" hidden')

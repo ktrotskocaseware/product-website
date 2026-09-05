@@ -67,7 +67,9 @@ class NotificationOutbox(models.Model):
         attempt_count = self.attempt_count + 1
         delay = min(60 * (2 ** max(attempt_count - 1, 0)), 3600)
         now = timezone.now()
-        next_attempt_at = now + timedelta(seconds=delay)
+        max_attempts = getattr(settings, "NOTIFICATION_OUTBOX_MAX_ATTEMPTS", 8)
+        permanently_failed = attempt_count >= max_attempts
+        next_attempt_at = now if permanently_failed else now + timedelta(seconds=delay)
         last_error = str(message)[:1000]
         updated = (
             type(self)
@@ -78,7 +80,7 @@ class NotificationOutbox(models.Model):
             )
             .update(
                 attempt_count=attempt_count,
-                status=self.STATUS_PENDING,
+                status=self.STATUS_FAILED if permanently_failed else self.STATUS_PENDING,
                 next_attempt_at=next_attempt_at,
                 last_error=last_error,
                 lease_expires_at=None,
@@ -88,7 +90,7 @@ class NotificationOutbox(models.Model):
         )
         if updated:
             self.attempt_count = attempt_count
-            self.status = self.STATUS_PENDING
+            self.status = self.STATUS_FAILED if permanently_failed else self.STATUS_PENDING
             self.next_attempt_at = next_attempt_at
             self.last_error = last_error
             self.lease_expires_at = None
@@ -127,10 +129,12 @@ class TelegramManager(models.Model):
 
 
 def get_telegram_manager_chat_ids():
-    """Use database-managed recipients once the admin has configured any."""
-    queryset = TelegramManager.objects.all()
-    if queryset.exists():
-        return list(queryset.filter(is_active=True).values_list("chat_id", flat=True))
+    """Use database-managed recipients once any manager row exists, regardless of
+    whether all of them happen to be inactive; fall back to the env list only when
+    no manager rows have been configured at all."""
+    manager_chat_ids = list(TelegramManager.objects.values_list("chat_id", "is_active"))
+    if manager_chat_ids:
+        return [chat_id for chat_id, is_active in manager_chat_ids if is_active]
     return [
         int(value) for value in getattr(settings, "TELEGRAM_ADMIN_CHAT_IDS", []) if str(value).lstrip("-").isdigit()
     ]

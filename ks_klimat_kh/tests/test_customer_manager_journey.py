@@ -67,9 +67,8 @@ class CustomerManagerJourneyTests(TestCase):
             follow=True,
         )
         self.assertEqual(customer_response.status_code, 200)
-        self.assertContains(customer_response, "Дякуємо за звернення")
-
         order = ConditionerOrder.objects.get()
+        self.assertContains(customer_response, f"Заявку №{order.id} отримано.")
         self.assertEqual(order.conditioner, self.product)
         self.assertEqual(order.color, self.color)
         self.assertEqual(order.status, "new")

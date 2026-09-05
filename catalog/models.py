@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
@@ -44,13 +46,7 @@ class CatalogProductQuerySet(models.QuerySet):
         return self.filter(
             is_active=True,
             is_indexable=True,
-            product_type__in=[
-                CatalogProduct.TYPE_AIR_CONDITIONER,
-                CatalogProduct.TYPE_AIR_CONDITIONER_SET,
-                CatalogProduct.TYPE_MULTI_SPLIT,
-                CatalogProduct.TYPE_SEMI_INDUSTRIAL,
-                CatalogProduct.TYPE_HEAT_PUMP,
-            ],
+            product_type__in=CatalogProduct.PUBLIC_TYPES,
         )
 
 
@@ -79,6 +75,15 @@ class CatalogProduct(models.Model):
         (TYPE_SEMI_INDUSTRIAL, "Напівпромисловий"),
         (TYPE_OTHER, "Інше"),
     ]
+    # Single source of truth for which product types are exposed on public catalog
+    # pages, the sitemap, and the read-only /api/v1/products/ contract.
+    PUBLIC_TYPES = (
+        TYPE_AIR_CONDITIONER,
+        TYPE_AIR_CONDITIONER_SET,
+        TYPE_MULTI_SPLIT,
+        TYPE_SEMI_INDUSTRIAL,
+        TYPE_HEAT_PUMP,
+    )
 
     brand = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="catalog_products")
     name = models.CharField(max_length=255)
@@ -114,6 +119,13 @@ class CatalogProduct(models.Model):
         indexes = [
             models.Index(fields=("brand", "model")),
             models.Index(fields=("category", "series")),
+            # Matches the public catalog/API query shape: CatalogProduct.objects.public()
+            # filters on is_active/is_indexable/product_type and the catalog list view
+            # then orders by name (catalog/views.py::catalog, ks_klimat_kh/public_api.py).
+            models.Index(
+                fields=("is_active", "is_indexable", "product_type", "name"),
+                name="catalog_public_listing_idx",
+            ),
         ]
 
     def __str__(self):
@@ -161,6 +173,22 @@ class CatalogProduct(models.Model):
     @property
     def price(self):
         return self.primary_price
+
+    @property
+    def primary_price_uah(self):
+        """The UAH-equivalent of the primary offer. This is the value catalog
+        sorting and price filters use, so products priced in USD/EUR compare
+        fairly against products priced directly in UAH. None only when there
+        is no price at all, or a foreign price has no configured exchange
+        rate yet (never a guessed conversion)."""
+        return self.primary_offer.amount_in_uah() if self.primary_offer else None
+
+    @property
+    def primary_price_is_foreign(self):
+        """True when the primary offer's real currency is not UAH, so
+        templates know to show the original foreign-currency price alongside
+        the converted UAH price."""
+        return bool(self.primary_offer) and self.primary_offer.currency != CatalogProductPrice.CURRENCY_UAH
 
     def get_conditioner_type_display(self):
         return (
@@ -220,6 +248,68 @@ class CatalogProductPrice(models.Model):
     def __str__(self):
         return f"{self.product} {self.price_type} {self.amount} {self.currency}"
 
+    def amount_in_uah(self):
+        """Convert this price to UAH using the admin-managed exchange rate, so
+        catalog sorting/filtering can compare products priced in different
+        currencies. Returns None (never a guessed number) when the currency is
+        foreign and no rate has been configured yet."""
+        if self.currency == CatalogProductPrice.CURRENCY_UAH:
+            return self.amount
+        rate = ExchangeRate.get_rates().get(self.currency)
+        if rate is None:
+            return None
+        return (self.amount * rate).quantize(Decimal("0.01"))
+
+
+class ExchangeRate(models.Model):
+    """Admin-managed currency-to-UAH rate. Rates change over time, so this is
+    a small database table an admin updates, never a hardcoded number."""
+
+    CURRENCY_CHOICES = [
+        choice for choice in CatalogProductPrice.CURRENCY_CHOICES if choice[0] != CatalogProductPrice.CURRENCY_UAH
+    ]
+
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, unique=True)
+    rate_to_uah = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        help_text="Скільки гривень коштує одна одиниця цієї валюти.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Курс валюти"
+        verbose_name_plural = "Курси валют"
+
+    def __str__(self):
+        return f"{self.currency}: {self.rate_to_uah or '—'}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self._clear_rate_cache()
+
+    def delete(self, *args, **kwargs):
+        super().delete(*args, **kwargs)
+        self._clear_rate_cache()
+
+    @staticmethod
+    def _clear_rate_cache():
+        from django.core.cache import cache
+
+        cache.delete("catalog_exchange_rates")
+
+    @classmethod
+    def get_rates(cls):
+        from django.core.cache import cache
+
+        rates = cache.get("catalog_exchange_rates")
+        if rates is None:
+            rates = dict(cls.objects.exclude(rate_to_uah__isnull=True).values_list("currency", "rate_to_uah"))
+            cache.set("catalog_exchange_rates", rates, 300)
+        return rates
+
 
 class CatalogProductComponent(models.Model):
     ROLE_INDOOR = "indoor"
@@ -227,12 +317,19 @@ class CatalogProductComponent(models.Model):
     ROLE_PANEL = "panel"
     ROLE_REMOTE = "remote"
     ROLE_OPTION = "option"
+    ROLE_COMPATIBLE_ACCESSORY = "compatible_accessory"
     ROLE_CHOICES = [
         (ROLE_INDOOR, "Indoor"),
         (ROLE_OUTDOOR, "Outdoor"),
         (ROLE_PANEL, "Panel"),
         (ROLE_REMOTE, "Remote"),
         (ROLE_OPTION, "Option"),
+        # Distinct from the roles above: those describe parts physically
+        # included in one sellable set. This describes an accessory sold as
+        # its own catalog entry (e.g. a central controller) that a customer
+        # can additionally use with parent_product, without being bundled
+        # into its price or "package contents".
+        (ROLE_COMPATIBLE_ACCESSORY, "Compatible accessory"),
     ]
 
     parent_product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="components")
