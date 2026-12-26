@@ -19,3 +19,7 @@ def create_product(name="Test AC", *, brand="Test Brand", prices=(), **overrides
     for price_type, currency, amount in prices:
         CatalogProductPrice.objects.create(product=product, price_type=price_type, currency=currency, amount=amount)
     return CatalogProduct.objects.get(pk=product.pk)
+
+
+def unsaved_product(name, brand="GREE", **fields):
+    return CatalogProduct(brand=Company(name=brand), name=name, **fields)
