@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_head %}
-    <link rel="stylesheet" type="text/css" href="{% static 'css/catalog.css' %}?v=20260621">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/catalog.css' %}">
     <script src="{% static 'js/catalog.js' %}" defer></script>
 {% endblock %}
 
@@ -175,7 +175,7 @@
                         {% if conditioner.photo %}
                             <img src="{{ conditioner.photo.url }}" alt="{{ conditioner.name }}" class="conditioner-image" loading="lazy" decoding="async">
                         {% else %}
-                            <span class="conditioner-image-placeholder">Фото очікується</span>
+                            {% include 'catalog/_photo_placeholder.html' %}
                         {% endif %}
                     </a>
                     <h2><a href="{% url 'conditioner_detail' slug=conditioner.slug %}">{{ conditioner.name }}</a></h2>

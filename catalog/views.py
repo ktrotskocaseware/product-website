@@ -99,7 +99,7 @@ def catalog(request):
         CatalogProduct.objects.select_related("brand")
         .prefetch_related("colors", "prices", "images")
         .public()
-        .order_by("name")
+        .photos_first()
     )
 
     # Every word must match somewhere, so "Gree 12" finds a GREE product whose

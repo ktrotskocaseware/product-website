@@ -6,6 +6,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from catalog import product_specs
 from ks_klimat_kh.order_status import (
     ORDER_STATUS_CHOICES,
     ORDER_STATUS_DONE,
@@ -68,6 +69,16 @@ class CatalogProductQuerySet(models.QuerySet):
             is_indexable=True,
             product_type__in=CatalogProduct.PUBLIC_TYPES,
         )
+
+    def photos_first(self):
+        """Orders by name, but products without a photo come last."""
+        gallery = CatalogProductImage.objects.filter(product=models.OuterRef("pk")).exclude(image="")
+        return self.annotate(
+            has_photo=models.Case(
+                models.When(models.Q(main_image__gt="") | models.Exists(gallery), then=models.Value(1)),
+                default=models.Value(0),
+            )
+        ).order_by("-has_photo", "name")
 
 
 class CatalogProduct(models.Model):
@@ -233,6 +244,10 @@ class CatalogProduct(models.Model):
             or SOURCE_TYPE_LABELS.get(source_type, source_type)
             or self.get_product_type_display()
         )
+
+    @property
+    def unit_form(self):
+        return product_specs.unit_form(self)
 
 
 class CatalogProductPrice(models.Model):

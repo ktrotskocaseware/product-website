@@ -2,7 +2,7 @@
 {% load static order_forms %}
 
 {% block extra_head %}
-    <link rel="stylesheet" type="text/css" href="{% static 'css/conditioner_detail.css' %}?v=20260621b">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/conditioner_detail.css' %}">
     <script src="{% static 'js/popup.js' %}?v=20261226" defer></script>
     <script src="{% static 'js/product_gallery.js' %}?v=20260621" defer></script>
 {% endblock %}
@@ -20,7 +20,7 @@
                 {% if gallery_images %}
                     <img src="{{ gallery_images.0.url }}" alt="{{ conditioner.name }}" fetchpriority="high" decoding="async">
                 {% else %}
-                    <span class="product-image-placeholder">Фото очікується</span>
+                    {% include 'catalog/_photo_placeholder.html' %}
                 {% endif %}
             </div>
             {% if gallery_images|length > 1 %}

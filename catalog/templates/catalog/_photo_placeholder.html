@@ -1,0 +1,18 @@
+<span class="photo-placeholder">
+    <svg viewBox="0 0 160 90" aria-hidden="true" focusable="false">
+        {% if conditioner.unit_form == "cassette" %}
+            <path d="M80 12l62 30-62 30-62-30z"></path><path d="M80 26l33 16-33 16-33-16z"></path><path d="M67 38l26 9M67 47l26-9"></path>
+        {% elif conditioner.unit_form == "duct" %}
+            <rect x="26" y="30" width="108" height="34" rx="3"></rect><path d="M26 38H12v18h14M134 38h14v18h-14M58 30v34M102 30v34"></path>
+        {% elif conditioner.unit_form == "column" %}
+            <rect x="58" y="6" width="44" height="78" rx="5"></rect><path d="M66 16h28M66 23h28M66 30h28M72 44h16M58 72h44"></path>
+        {% elif conditioner.unit_form == "mobile" %}
+            <rect x="54" y="12" width="52" height="64" rx="7"></rect><path d="M64 24h32M64 31h32M64 60h32"></path><circle cx="64" cy="81" r="4"></circle><circle cx="96" cy="81" r="4"></circle>
+        {% elif conditioner.unit_form == "floor_ceiling" %}
+            <path d="M18 28h124l-8 34H26z"></path><path d="M30 52h100M34 40h12"></path>
+        {% else %}
+            <rect x="18" y="24" width="124" height="38" rx="8"></rect><path d="M26 50h108M118 36h12M48 70c0 6-6 6-6 12M80 70c0 6-6 6-6 12M112 70c0 6-6 6-6 12"></path>
+        {% endif %}
+    </svg>
+    <span>Фото очікується</span>
+</span>
