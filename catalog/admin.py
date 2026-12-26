@@ -1,4 +1,8 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.db.models import Q
+from django.template.response import TemplateResponse
 
 from ks_klimat_kh.admin_mixins import AssignmentFilter, FreshnessFilter, OrderWorkflowAdminMixin
 
@@ -67,6 +71,26 @@ class CatalogProductImportSourceInline(admin.TabularInline):
     readonly_fields = ("imported_at",)
 
 
+class PhotoFilter(admin.SimpleListFilter):
+    title = "головне фото"
+    parameter_name = "photo"
+
+    def lookups(self, request, model_admin):
+        return (("no", "Немає"), ("yes", "Є"))
+
+    def queryset(self, request, queryset):
+        missing = Q(main_image="") | Q(main_image=None)
+        if self.value() == "no":
+            return queryset.filter(missing)
+        if self.value() == "yes":
+            return queryset.exclude(missing)
+        return queryset
+
+
+class ProductPhotoForm(forms.Form):
+    photo = forms.ImageField(label="Фото")
+
+
 @admin.register(CatalogProduct)
 class CatalogProductAdmin(admin.ModelAdmin):
     list_display = (
@@ -85,6 +109,7 @@ class CatalogProductAdmin(admin.ModelAdmin):
         "updated_at",
     )
     list_filter = (
+        PhotoFilter,
         "brand",
         "product_type",
         "category",
@@ -105,6 +130,31 @@ class CatalogProductAdmin(admin.ModelAdmin):
         CatalogProductImageInline,
         CatalogProductImportSourceInline,
     )
+    actions = ("set_photo",)
+
+    @admin.action(description="Додати одне фото вибраним товарам", permissions=["change"])
+    def set_photo(self, request, queryset):
+        """One series usually shares one photo, so it is uploaded only once."""
+        form = ProductPhotoForm(*((request.POST, request.FILES) if "save_photo" in request.POST else ()))
+        products = list(queryset.select_related("brand"))
+        if form.is_valid() and products:
+            photo = form.cleaned_data["photo"]
+            field = CatalogProduct._meta.get_field("main_image")
+            name = field.storage.save(field.generate_filename(products[0], photo.name), photo)
+            for product in products:
+                product.main_image = name
+                product.save(update_fields=["main_image", "updated_at"])
+                self.log_change(request, product, "Додано фото для групи товарів.")
+            self.message_user(request, f"Фото додано товарам: {len(products)}.", messages.SUCCESS)
+            return None
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Фото для вибраних товарів",
+            "products": products,
+            "form": form,
+            "checkbox_name": ACTION_CHECKBOX_NAME,
+        }
+        return TemplateResponse(request, "admin/set_product_photo.html", context)
 
 
 @admin.register(CatalogProductPrice)

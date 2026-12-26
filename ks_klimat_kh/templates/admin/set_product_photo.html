@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Фото стане головним для вибраних товарів ({{ products|length }}). Наявні головні фото буде замінено.</p>
+<ul>
+  {% for product in products %}<li>{{ product.brand }} — {{ product.name }}{% if product.main_image %} (вже має фото){% endif %}</li>{% endfor %}
+</ul>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="set_photo">
+  {% for product in products %}<input type="hidden" name="{{ checkbox_name }}" value="{{ product.pk }}">{% endfor %}
+  {{ form.as_p }}
+  <input type="submit" name="save_photo" value="Додати фото">
+</form>
+{% endblock %}
