@@ -40,7 +40,7 @@ class Order(models.Model):
         related_name="home_orders",
     )
     admin_comment = models.TextField(blank=True, default="")
-    source_page = models.CharField(max_length=100, blank=True, default="", db_index=True)
+    source_page = models.CharField(max_length=255, blank=True, default="", db_index=True)
     client_ip = models.GenericIPAddressField(null=True, blank=True)
     unaccepted_reminded_at = models.DateTimeField(null=True, blank=True)
     service_reminder_6m_sent_at = models.DateTimeField(null=True, blank=True)
@@ -72,7 +72,8 @@ class Order(models.Model):
 class ServiceOrder(models.Model):
     name = models.CharField(max_length=100, verbose_name="Ім'я")
     phone = models.CharField(max_length=100, verbose_name="Телефон")
-    place = models.CharField(max_length=100, verbose_name="Послуги", null=True, default="")
+    # Joined names of every selected service, so its length has no fixed bound.
+    place = models.TextField(verbose_name="Послуги", null=True, default="")
     address = models.CharField(max_length=100, verbose_name="Адреса")
     status = models.CharField(max_length=20, choices=ORDER_STATUS_CHOICES, default=ORDER_STATUS_NEW, db_index=True)
     manager = models.ForeignKey(
@@ -83,7 +84,7 @@ class ServiceOrder(models.Model):
         related_name="service_orders",
     )
     admin_comment = models.TextField(blank=True, default="")
-    source_page = models.CharField(max_length=100, blank=True, default="", db_index=True)
+    source_page = models.CharField(max_length=255, blank=True, default="", db_index=True)
     client_ip = models.GenericIPAddressField(null=True, blank=True)
     unaccepted_reminded_at = models.DateTimeField(null=True, blank=True)
     service_reminder_6m_sent_at = models.DateTimeField(null=True, blank=True)
@@ -133,7 +134,7 @@ class ServiceOrderItem(models.Model):
     class Meta:
         ordering = ("id",)
         constraints = [
-            models.UniqueConstraint(fields=("order", "name_snapshot"), name="uniq_service_order_item_name"),
+            models.UniqueConstraint(fields=("order", "service"), name="uniq_service_order_item_service"),
         ]
 
     def __str__(self):
@@ -160,6 +161,7 @@ class BotLead(models.Model):
     telegram_user_id = models.BigIntegerField(db_index=True)
     telegram_username = models.CharField(max_length=150, blank=True, default="")
     full_name = models.CharField(max_length=200, blank=True, default="")
+    phone = models.CharField("Телефон", max_length=32, blank=True, default="")
     intent = models.CharField(max_length=30, choices=INTENT_CHOICES)
     message = models.TextField(blank=True, default="")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_NEW, db_index=True)
