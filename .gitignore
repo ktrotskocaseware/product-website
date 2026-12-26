@@ -5,6 +5,9 @@ db.sqlite3
 .env.*
 !.env*.example
 backups/
+# Data transfer files from docs/production-deploy.md: customer data.
+/data.json
+/media.tar.gz
 secrets/
 client_secret_*.json
 .tmp/

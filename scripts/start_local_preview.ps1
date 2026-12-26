@@ -48,6 +48,10 @@ Import-DotEnv $EnvFile
 $env:PYTHONUTF8 = "1"
 $env:DJANGO_ENV = if ($env:DJANGO_ENV) { $env:DJANGO_ENV } else { "local" }
 $env:DEBUG = if ($env:DEBUG) { $env:DEBUG } else { "True" }
+# The preview address is public, so the well-known development key is not safe.
+if (-not $env:SECRET_KEY -or $env:SECRET_KEY -eq "dev-insecure-secret-key-change-me") {
+    $env:SECRET_KEY = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+}
 $env:ALLOWED_HOSTS = "127.0.0.1,localhost,.trycloudflare.com"
 # The tunnel terminates TLS and forwards X-Forwarded-Proto, so tell Django to
 # trust it; otherwise Django thinks every request is plain HTTP and rejects

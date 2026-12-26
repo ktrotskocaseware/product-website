@@ -210,6 +210,8 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "HOST": os.getenv("DB_HOST", ""),
         "PORT": os.getenv("DB_PORT", ""),
+        "CONN_MAX_AGE": 0 if DB_ENGINE == "django.db.backends.sqlite3" else env_int("DB_CONN_MAX_AGE", 60),
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -372,6 +374,8 @@ if (
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", "True")
+    # Called over plain HTTP inside the container network; proxies do not expose /internal/.
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$", r"^internal/"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 31536000)

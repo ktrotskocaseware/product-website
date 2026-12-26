@@ -22,9 +22,12 @@ staticfiles/
 !.env.microservices.example
 !.env.frontend.example
 !.env.local-preview.example
+!.env.production.example
 .tmp/
 secrets/
 backups/
+data.json
+media.tar.gz
 client_secret_*.json
 *.log
 .vscode/

@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Used inside Linux containers and servers.
+*.sh text eol=lf
+Caddyfile text eol=lf
