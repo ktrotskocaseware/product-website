@@ -202,6 +202,11 @@ class CatalogProduct(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def is_public(self):
+        """The same rule as CatalogProductQuerySet.public() for one product."""
+        return self.is_active and self.is_indexable and self.product_type in self.PUBLIC_TYPES
+
+    @property
     def company(self):
         return self.brand
 
