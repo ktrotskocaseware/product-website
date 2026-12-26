@@ -44,6 +44,7 @@ SORT_DB_ORDERING = {
     "price_desc": (F("price_uah").desc(nulls_last=True), "name"),
 }
 MAX_SEARCH_WORDS = 8
+MAX_VISIBLE_REVIEWS = 50
 
 
 def catalog(request):
@@ -287,7 +288,7 @@ def conditioner_detail(request, slug):
             "conditioner": conditioner,
             "gallery_images": gallery_images,
             "contacts": contacts,
-            "reviews": reviews,
+            "reviews": reviews.order_by("-created_at")[:MAX_VISIBLE_REVIEWS],
             "review_rating_avg": review_summary["avg"],
             "review_rating_count": review_summary["count"],
             "order_form": order_form,

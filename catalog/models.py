@@ -441,6 +441,12 @@ class Review(models.Model):
             ),
         ]
 
+    @property
+    def author_name(self):
+        """A public name. The username is derived from the email address, so
+        showing it would disclose part of the customer's contact data."""
+        return self.user.first_name.strip() or "Покупець"
+
     def __str__(self):
         return f"Review: {self.user.get_username()} ({self.conditioner})"
 

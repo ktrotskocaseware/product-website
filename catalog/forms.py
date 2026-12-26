@@ -6,6 +6,8 @@ from .models import ConditionerOrder, Review
 
 
 class ReviewForm(forms.ModelForm):
+    text = forms.CharField(label="Відгук", max_length=2000)
+
     class Meta:
         model = Review
         fields = ["text", "rating"]
