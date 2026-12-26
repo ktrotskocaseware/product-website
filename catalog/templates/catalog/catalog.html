@@ -1,20 +1,13 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block address %}{{ contacts.address }}{% endblock %}
-{% block email %}{{ contacts.email }}{% endblock %}
-{% block phone %}{{ contacts.phone }}{% endblock %}
-{% block instagram_link %}{{ contacts.instagram_link }}{% endblock %}
-{% block telegram_link %}{{ contacts.telegram_link }}{% endblock %}
-{% block viber_link %}{{ contacts.viber_link }}{% endblock %}
-
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/catalog.css' %}?v=20260621">
-    <script src="{% static 'js/catalog.js' %}"></script>
+    <script src="{% static 'js/catalog.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
-    <h1>Каталог кондиціонерів у Харкові</h1>
+    <h1>{{ page_heading }}</h1>
 
     <form method="get" action="{% url 'catalog' %}" class="catalog-filters">
         <div class="filter-heading">
@@ -186,7 +179,7 @@
                         {% endif %}
                     </a>
                     <h2><a href="{% url 'conditioner_detail' slug=conditioner.slug %}">{{ conditioner.name }}</a></h2>
-                    <p class="conditioner-subtitle">{{ conditioner.get_conditioner_type_display }} кондиціонер</p>
+                    <p class="conditioner-subtitle">{{ conditioner.get_conditioner_type_display }}</p>
                     <p class="product-rating-summary">
                         {% if conditioner.rating_count %}
                             <span aria-hidden="true">★</span> {{ conditioner.rating_avg|floatformat:"1" }} · ({{ conditioner.rating_count }})

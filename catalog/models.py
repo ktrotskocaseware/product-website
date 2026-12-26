@@ -12,10 +12,20 @@ from ks_klimat_kh.order_status import (
     ORDER_STATUS_NEW,
 )
 
+# Windows metafiles, taken from Excel price lists. No browser displays them.
+UNSUPPORTED_IMAGE_EXTENSIONS = (".emf", ".wmf")
+
+
+class CompanyQuerySet(models.QuerySet):
+    def with_public_products(self):
+        return self.filter(pk__in=CatalogProduct.objects.public().values("brand"))
+
 
 class Company(models.Model):
     name = models.CharField(max_length=100)
     logo = models.ImageField(upload_to="logos/", default=None, null=True, blank=True)
+
+    objects = CompanyQuerySet.as_manager()
 
     def __str__(self):
         return self.name
@@ -142,12 +152,14 @@ class CatalogProduct(models.Model):
 
     @property
     def photo(self):
-        if self.main_image:
-            return self.main_image
-        images = list(self.images.all()[:1])
-        if images and images[0].image:
-            return images[0].image
-        return None
+        return next(iter(self.photos), None)
+
+    @property
+    def photos(self):
+        """Images that browsers can show, the main one first, without repeats."""
+        images = [self.main_image, *(item.image for item in self.images.all())]
+        unique = {image.name: image for image in images if image}
+        return [image for name, image in unique.items() if not name.lower().endswith(UNSUPPORTED_IMAGE_EXTENSIONS)]
 
     @cached_property
     def primary_offer(self):

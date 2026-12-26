@@ -2,6 +2,7 @@ import json
 
 from django.conf import settings
 from django.db.models import Avg, Count
+from django.templatetags.static import static
 
 
 def safe_json_ld(data):
@@ -39,7 +40,7 @@ def local_business_schema(request, contacts=None):
         "@type": "LocalBusiness",
         "name": getattr(settings, "SITE_NAME", "KS KLIMAT KH"),
         "url": absolute_url(request, "/"),
-        "image": absolute_url(request, f"{settings.MEDIA_URL}logos/ks_klimat_kh.PNG"),
+        "image": absolute_url(request, static("img/og.jpg")),
         "areaServed": {
             "@type": "City",
             "name": "Харків",
@@ -67,13 +68,16 @@ def local_business_schema(request, contacts=None):
 
 def product_schema(request, conditioner, reviews):
     photo = conditioner.photo
-    price = conditioner.primary_price
+    # Merchant listings are compared in the currency that customers pay in.
+    price, currency = conditioner.primary_price_uah, "UAH"
+    if price is None:
+        price, currency = conditioner.primary_price, conditioner.primary_currency
     data = {
         "@context": "https://schema.org",
         "@type": "Product",
         "name": conditioner.name,
         "url": absolute_url(request, request.path),
-        "sku": conditioner.source_key,
+        "sku": conditioner.model or conditioner.slug,
         "model": conditioner.model,
         "description": conditioner.description or conditioner.short_description or conditioner.name,
         "brand": {
@@ -83,12 +87,12 @@ def product_schema(request, conditioner, reviews):
     }
     if photo:
         data["image"] = absolute_url(request, photo.url)
-    if price is not None and conditioner.primary_currency:
+    if price is not None and currency:
         data["offers"] = {
             "@type": "Offer",
             "url": absolute_url(request, request.path),
-            "priceCurrency": conditioner.primary_currency,
-            "price": str(price) if price is not None else "",
+            "priceCurrency": currency,
+            "price": f"{price:.2f}",
             "availability": (
                 "https://schema.org/InStock" if conditioner.is_in_stock else "https://schema.org/OutOfStock"
             ),

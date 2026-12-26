@@ -8,15 +8,9 @@ from django.views.generic import RedirectView
 from ks_klimat_kh.internal_api import internal_telegram_report, internal_telegram_update
 from ks_klimat_kh.public_api import product_detail as api_product_detail
 from ks_klimat_kh.public_api import product_list as api_product_list
-from ks_klimat_kh.sitemaps import CatalogProductSitemap, StaticViewSitemap
+from ks_klimat_kh.sitemaps import sitemaps
 from ks_klimat_kh.telegram_bot import manager_take_order, telegram_webhook
 from ks_klimat_kh.views import admin_login, healthz, robots_txt
-
-sitemaps = {
-    "static": StaticViewSitemap,
-    "conditioners": CatalogProductSitemap,
-}
-
 
 urlpatterns = [
     path(
@@ -26,7 +20,7 @@ urlpatterns = [
     ),
     path("admin/login/", admin_login),
     path("admin/", admin.site.urls),
-    path("", RedirectView.as_view(url="/service/home/")),
+    path("", RedirectView.as_view(pattern_name="home", permanent=True)),
     path("robots.txt", robots_txt, name="robots_txt"),
     path("healthz/", healthz, name="healthz"),
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="django.contrib.sitemaps.views.sitemap"),

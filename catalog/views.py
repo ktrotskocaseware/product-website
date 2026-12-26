@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
@@ -45,6 +47,33 @@ SORT_DB_ORDERING = {
 }
 MAX_SEARCH_WORDS = 8
 MAX_VISIBLE_REVIEWS = 50
+
+
+# Any of these makes a page a filtered copy of the catalog. Other parameters,
+# such as advertising tags, do not change the content and must not hide it.
+FILTER_PARAMS = ("query", "color", "type", "stock", "warranty_min", "rating", "area_min", "area_max", "sort")
+
+
+def _catalog_seo(request, page_number, company, companies):
+    """The full catalog and each brand are landing pages with their own
+    canonical address. All other filter combinations stay out of the index."""
+    is_brand_page = company in companies
+    heading = f"Кондиціонери {company} у Харкові" if is_brand_page else "Каталог кондиціонерів у Харкові"
+    page_suffix = f" — сторінка {page_number}" if page_number > 1 else ""
+    params = {"company": company} if is_brand_page else {}
+    if page_number > 1:
+        params["page"] = page_number
+    query = f"?{urlencode(params)}" if params else ""
+    return {
+        "page_heading": heading,
+        "seo_title": f"{heading}{page_suffix} | KS KLIMAT KH",
+        "seo_description": (
+            f"{heading}: інверторні та звичайні моделі, ціни, наявність, фільтр за типом, "
+            f"площею приміщення та гарантією{page_suffix}."
+        ),
+        "seo_noindex": any(request.GET.get(name) for name in FILTER_PARAMS) or bool(company and not is_brand_page),
+        "canonical_url": absolute_url(request, f"{reverse('catalog')}{query}"),
+    }
 
 
 def catalog(request):
@@ -132,27 +161,13 @@ def catalog(request):
         .distinct()
         .order_by("name")
     )
-    companies = (
-        Company.objects.filter(
-            catalog_products__is_active=True,
-            catalog_products__is_indexable=True,
-            catalog_products__product_type__in=PUBLIC_CATALOG_PRODUCT_TYPES,
-        )
-        .values_list("name", flat=True)
-        .distinct()
-        .order_by("name")
-    )
+    companies = list(Company.objects.with_public_products().values_list("name", flat=True).order_by("name"))
 
     return render(
         request,
         "catalog/catalog.html",
         {
-            "seo_title": "Каталог кондиціонерів у Харкові | KS KLIMAT KH",
-            "seo_description": (
-                "Каталог кондиціонерів у Харкові: інверторні та звичайні моделі, фільтр за брендом, "
-                "типом, площею приміщення, гарантією та наявністю."
-            ),
-            "seo_noindex": bool(request.GET),
+            **_catalog_seo(request, conditioners.number, company_filter, companies),
             "conditioners": conditioners,
             "search_query": search_query,
             "color_filter": color_filter,
@@ -226,6 +241,19 @@ def _compatible_accessories(conditioner):
     return [link.component_product for link in links.order_by("component_product__name")]
 
 
+def _product_seo_description(conditioner):
+    """Mention only the facts that are actually known for this product."""
+    facts = []
+    if conditioner.primary_price_uah:
+        facts.append(f"ціна {conditioner.primary_price_uah:.0f} грн")
+    facts.append(f"виробник {conditioner.brand.name}")
+    if conditioner.recommended_area_m2:
+        facts.append(f"площа до {conditioner.recommended_area_m2} м²")
+    if conditioner.warranty_months:
+        facts.append(f"гарантія {conditioner.warranty_months} міс.")
+    return f"{conditioner.name}: {', '.join(facts)}. Продаж і монтаж у Харкові."
+
+
 def conditioner_detail(request, slug):
     conditioner = get_object_or_404(
         CatalogProduct.objects.select_related("brand").prefetch_related("colors", "prices", "images").public(),
@@ -235,13 +263,8 @@ def conditioner_detail(request, slug):
     reviews = Review.objects.select_related("user").filter(conditioner=conditioner, is_superseded=False)
     review_summary = reviews.filter(rating__isnull=False).aggregate(avg=Avg("rating"), count=Count("id"))
     order_form = ConditionerOrderForm(conditioner=conditioner)
-    gallery_images = []
-    if conditioner.main_image:
-        gallery_images.append(conditioner.main_image)
-    for product_image in conditioner.images.all():
-        if product_image.image and product_image.image.name not in {image.name for image in gallery_images}:
-            gallery_images.append(product_image.image)
-    seo_image = request.build_absolute_uri(gallery_images[0].url) if gallery_images else ""
+    gallery_images = conditioner.photos
+    seo_image = absolute_url(request, gallery_images[0].url) if gallery_images else ""
 
     if request.method == "POST":
         limit = check_rate_limit(request, "conditioner_order")
@@ -271,10 +294,7 @@ def conditioner_detail(request, slug):
         "catalog/conditioner_detail.html",
         {
             "seo_title": f"{conditioner.name} купити в Харкові | KS KLIMAT KH",
-            "seo_description": (
-                f"{conditioner.name}: ціна {conditioner.primary_price or '-'} {conditioner.primary_currency or ''}, виробник {conditioner.brand.name}, "
-                f"площа до {conditioner.recommended_area_m2} м², гарантія {conditioner.warranty_months} міс."
-            ),
+            "seo_description": _product_seo_description(conditioner),
             "seo_image": seo_image,
             "structured_data": product_schema(request, conditioner, reviews),
             "breadcrumb_data": breadcrumb_schema(

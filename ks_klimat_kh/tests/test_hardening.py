@@ -247,7 +247,7 @@ class SeoHardeningTests(TestCase):
         self.assertNotIn("offers", data)
         self.assertNotIn("image", data)
         self.assertEqual(data["url"], f"http://testserver/catalog/{product.slug}/")
-        self.assertEqual(data["sku"], product.source_key)
+        self.assertEqual(data["sku"], product.model)
         self.assertEqual(data["model"], product.model)
 
     def test_json_ld_includes_offer_with_price(self):
