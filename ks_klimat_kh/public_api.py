@@ -3,15 +3,10 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 from catalog.models import CatalogProduct
+from ks_klimat_kh.query_params import parse_positive_int
 
 MAX_PAGE_SIZE = 24
 PUBLIC_PRODUCT_TYPES = set(CatalogProduct.PUBLIC_TYPES)
-
-
-def _parse_positive_int(value):
-    if not value or not value.isdigit():
-        return None
-    return int(value)
 
 
 def _product_payload(product):
@@ -46,14 +41,14 @@ def product_list(request):
     elif stock == "out_of_stock":
         products = products.filter(is_in_stock=False)
 
-    area_min = _parse_positive_int(request.GET.get("area_min"))
-    area_max = _parse_positive_int(request.GET.get("area_max"))
+    area_min = parse_positive_int(request.GET.get("area_min"))
+    area_max = parse_positive_int(request.GET.get("area_max"))
     if area_min is not None:
         products = products.filter(recommended_area_m2__gte=area_min)
     if area_max is not None:
         products = products.filter(recommended_area_m2__lte=area_max)
 
-    page = _parse_positive_int(request.GET.get("page")) or 1
+    page = parse_positive_int(request.GET.get("page")) or 1
     page = min(page, 10_000)
     offset = (page - 1) * MAX_PAGE_SIZE
     total = products.count()

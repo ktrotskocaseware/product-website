@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, F, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
 from ks_klimat_kh.lead_messages import build_order_confirmation_message
+from ks_klimat_kh.query_params import clean_text, parse_positive_int
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
 from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
@@ -32,25 +33,32 @@ SORT_CHOICES = [
 SORT_DB_ORDERING = {
     # No dedicated sales/views counter exists yet, so "popularity" uses the
     # review count as the closest available proxy.
-    "popularity": ("-rating_count", "-rating_avg", "name"),
-    "rating": ("-rating_avg", "-rating_count", "name"),
-    "area": ("recommended_area_m2", "name"),
+    # nulls_last is explicit because PostgreSQL sorts NULL first in DESC order,
+    # which would put products without reviews or prices at the top.
+    "popularity": ("-rating_count", F("rating_avg").desc(nulls_last=True), "name"),
+    "rating": (F("rating_avg").desc(nulls_last=True), "-rating_count", "name"),
+    "area": (F("recommended_area_m2").asc(nulls_last=True), "name"),
+    # price_uah is the UAH-converted price, so products priced in USD/EUR are
+    # not compared against UAH prices as if the currencies were the same.
+    "price_asc": (F("price_uah").asc(nulls_last=True), "name"),
+    "price_desc": (F("price_uah").desc(nulls_last=True), "name"),
 }
+MAX_SEARCH_WORDS = 8
 
 
 def catalog(request):
     contacts = CompanyInfo.objects.first()
-    search_query = request.GET.get("query", "")
-    color_filter = request.GET.get("color", "")
-    company_filter = request.GET.get("company", "")
-    type_filter = request.GET.get("type", "")
+    search_query = clean_text(request.GET.get("query"))
+    color_filter = clean_text(request.GET.get("color"))
+    company_filter = clean_text(request.GET.get("company"))
+    type_filter = clean_text(request.GET.get("type"))
     stock_filter = request.GET.get("stock", "")
     warranty_min = request.GET.get("warranty_min", "")
     rating_filter = request.GET.get("rating", "")
     area_min = request.GET.get("area_min", "")
     area_max = request.GET.get("area_max", "")
     sort = request.GET.get("sort", "")
-    if sort not in SORT_DB_ORDERING and sort not in ("price_asc", "price_desc"):
+    if sort not in SORT_DB_ORDERING:
         sort = ""
     page_number = request.GET.get("page", 1)
 
@@ -61,9 +69,14 @@ def catalog(request):
         .order_by("name")
     )
 
-    if search_query:
+    # Every word must match somewhere, so "Gree 12" finds a GREE product whose
+    # name contains 12 even though the two are not adjacent.
+    for word in search_query.split()[:MAX_SEARCH_WORDS]:
         conditioners = conditioners.filter(
-            Q(name__icontains=search_query) | Q(model__icontains=search_query) | Q(description__icontains=search_query)
+            Q(name__icontains=word)
+            | Q(model__icontains=word)
+            | Q(brand__name__icontains=word)
+            | Q(description__icontains=word)
         )
 
     if color_filter:
@@ -80,34 +93,27 @@ def catalog(request):
     elif stock_filter == "out_of_stock":
         conditioners = conditioners.filter(is_in_stock=False)
 
-    if warranty_min.isdigit():
-        conditioners = conditioners.filter(warranty_months__gte=int(warranty_min))
+    warranty_min_value = parse_positive_int(warranty_min)
+    if warranty_min_value is not None:
+        conditioners = conditioners.filter(warranty_months__gte=warranty_min_value)
 
     if rating_filter == "with_reviews":
         conditioners = conditioners.filter(rating_count__gt=0)
     elif rating_filter in {"3.5", "4.0", "4.5"}:
         conditioners = conditioners.filter(rating_count__gt=0, rating_avg__gte=rating_filter)
 
-    if area_min.isdigit():
-        conditioners = conditioners.filter(recommended_area_m2__gte=int(area_min))
-    if area_max.isdigit():
-        conditioners = conditioners.filter(recommended_area_m2__lte=int(area_max))
+    area_min_value = parse_positive_int(area_min)
+    area_max_value = parse_positive_int(area_max)
+    if area_min_value is not None:
+        conditioners = conditioners.filter(recommended_area_m2__gte=area_min_value)
+    if area_max_value is not None:
+        conditioners = conditioners.filter(recommended_area_m2__lte=area_max_value)
 
     if color_filter:
         conditioners = conditioners.distinct()
 
-    if sort in SORT_DB_ORDERING:
+    if sort:
         conditioners = conditioners.order_by(*SORT_DB_ORDERING[sort])
-    elif sort in ("price_asc", "price_desc"):
-        # Sort by the UAH-converted price so products priced in USD/EUR are
-        # not compared against UAH prices as if the numbers were the same
-        # currency. A foreign price with no configured exchange rate cannot
-        # be placed fairly, so it is treated like "no price" and sorts last.
-        conditioners = list(conditioners)
-        priced = [item for item in conditioners if item.primary_price_uah is not None]
-        unpriced = [item for item in conditioners if item.primary_price_uah is None]
-        priced.sort(key=lambda item: item.primary_price_uah, reverse=(sort == "price_desc"))
-        conditioners = priced + unpriced
 
     pagination_params = request.GET.copy()
     pagination_params.pop("page", None)
