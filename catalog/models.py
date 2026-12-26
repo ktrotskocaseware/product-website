@@ -25,18 +25,23 @@ class CompanyQuerySet(models.QuerySet):
 
 
 class Company(models.Model):
-    name = models.CharField(max_length=100)
-    logo = models.ImageField(upload_to="logos/", default=None, null=True, blank=True)
+    name = models.CharField("Назва", max_length=100)
+    logo = models.ImageField("Логотип", upload_to="logos/", default=None, null=True, blank=True)
 
     objects = CompanyQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Виробник"
+        verbose_name_plural = "Виробники"
 
     def __str__(self):
         return self.name
 
 
 class Color(models.Model):
-    name = models.CharField(max_length=100)
+    name = models.CharField("Назва", max_length=100)
     hash = models.CharField(
+        "Код кольору",
         max_length=7,
         null=True,
         blank=True,
@@ -49,6 +54,10 @@ class Color(models.Model):
             )
         ],
     )
+
+    class Meta:
+        verbose_name = "Колір"
+        verbose_name_plural = "Кольори"
 
     def __str__(self):
         return self.name
@@ -118,8 +127,10 @@ class CatalogProduct(models.Model):
         TYPE_HEAT_PUMP,
     )
 
-    brand = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="catalog_products")
-    name = models.CharField(max_length=255)
+    brand = models.ForeignKey(
+        Company, on_delete=models.PROTECT, related_name="catalog_products", verbose_name="Виробник"
+    )
+    name = models.CharField("Назва", max_length=255)
     model = models.CharField(
         "Модель", blank=True, help_text="Порожнє поле заповниться назвою.", max_length=255, db_index=True
     )
@@ -130,37 +141,41 @@ class CatalogProduct(models.Model):
         max_length=255,
         unique=True,
     )
-    source_key = models.CharField(max_length=255, unique=True, db_index=True)
-    category = models.CharField(max_length=120, default="catalog", db_index=True)
-    subcategory = models.CharField(max_length=120, blank=True, default="", db_index=True)
-    series = models.CharField(max_length=180, blank=True, default="", db_index=True)
-    product_type = models.CharField(max_length=50, choices=TYPE_CHOICES, default=TYPE_AIR_CONDITIONER, db_index=True)
-    short_description = models.TextField(blank=True, default="")
-    description = models.TextField(blank=True, default="")
-    specs = models.JSONField(default=dict, blank=True)
-    main_image = models.ImageField(upload_to="catalog/products/", blank=True, null=True)
-    recommended_area_m2 = models.PositiveIntegerField(null=True, blank=True, db_index=True)
-    power_btu = models.PositiveIntegerField(null=True, blank=True)
-    energy_class = models.CharField(max_length=20, blank=True, default="")
-    country = models.CharField(max_length=100, blank=True, default="")
+    source_key = models.CharField("Ключ імпорту", max_length=255, unique=True, db_index=True)
+    category = models.CharField("Категорія", max_length=120, default="catalog", db_index=True)
+    subcategory = models.CharField("Підкатегорія", max_length=120, blank=True, default="", db_index=True)
+    series = models.CharField("Серія", max_length=180, blank=True, default="", db_index=True)
+    product_type = models.CharField(
+        "Тип товару", max_length=50, choices=TYPE_CHOICES, default=TYPE_AIR_CONDITIONER, db_index=True
+    )
+    short_description = models.TextField("Короткий опис", blank=True, default="")
+    description = models.TextField("Опис", blank=True, default="")
+    specs = models.JSONField("Дані з прайсу", default=dict, blank=True)
+    main_image = models.ImageField("Головне фото", upload_to="catalog/products/", blank=True, null=True)
+    recommended_area_m2 = models.PositiveIntegerField("Площа, м²", null=True, blank=True, db_index=True)
+    power_btu = models.PositiveIntegerField("Потужність, BTU", null=True, blank=True)
+    energy_class = models.CharField("Клас енергоефективності", max_length=20, blank=True, default="")
+    country = models.CharField("Країна виробництва", max_length=100, blank=True, default="")
     # Denormalized primary_price_uah, so the catalog can sort by price in SQL.
     # Maintained by catalog.pricing whenever a price or an exchange rate changes.
     price_uah = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True, db_index=True, editable=False
     )
-    is_in_stock = models.BooleanField(default=True, db_index=True)
-    warranty_months = models.PositiveSmallIntegerField(default=24, db_index=True)
-    rating_avg = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True, db_index=True)
-    rating_count = models.PositiveIntegerField(default=0, db_index=True)
-    colors = models.ManyToManyField(Color, blank=True, related_name="catalog_products")
-    is_active = models.BooleanField(default=True, db_index=True)
-    is_indexable = models.BooleanField(default=True, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    is_in_stock = models.BooleanField("В наявності", default=True, db_index=True)
+    warranty_months = models.PositiveSmallIntegerField("Гарантія, міс.", default=24, db_index=True)
+    rating_avg = models.DecimalField("Рейтинг", max_digits=3, decimal_places=2, null=True, blank=True, db_index=True)
+    rating_count = models.PositiveIntegerField("Кількість відгуків", default=0, db_index=True)
+    colors = models.ManyToManyField(Color, blank=True, related_name="catalog_products", verbose_name="Кольори")
+    is_active = models.BooleanField("Активний", default=True, db_index=True)
+    is_indexable = models.BooleanField("Показувати на сайті", default=True, db_index=True)
+    created_at = models.DateTimeField("Створено", auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField("Оновлено", auto_now=True)
 
     objects = CatalogProductQuerySet.as_manager()
 
     class Meta:
+        verbose_name = "Товар"
+        verbose_name_plural = "Товари"
         ordering = ("brand__name", "model")
         indexes = [
             models.Index(fields=("brand", "model")),
@@ -277,12 +292,12 @@ class CatalogProductPrice(models.Model):
     TYPE_DEALER = "dealer"
     TYPE_GROSS = "gross"
     TYPE_CHOICES = [
-        (TYPE_BLOCK, "Block"),
-        (TYPE_SET, "Set"),
-        (TYPE_WHOLESALE, "Wholesale"),
-        (TYPE_RETAIL, "Retail"),
-        (TYPE_DEALER, "Dealer"),
-        (TYPE_GROSS, "Gross"),
+        (TYPE_BLOCK, "Блок"),
+        (TYPE_SET, "Комплект"),
+        (TYPE_WHOLESALE, "Гуртова (внутрішня)"),
+        (TYPE_RETAIL, "Роздрібна"),
+        (TYPE_DEALER, "Дилерська (внутрішня)"),
+        (TYPE_GROSS, "Гросс (внутрішня)"),
     ]
 
     # Customer-facing price types, in order of preference.
@@ -297,17 +312,19 @@ class CatalogProductPrice(models.Model):
         (CURRENCY_EUR, "EUR"),
     ]
 
-    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="prices")
-    price_type = models.CharField(max_length=30, choices=TYPE_CHOICES)
-    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES)
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    source_sheet = models.CharField(max_length=100, blank=True, default="")
-    source_row = models.PositiveIntegerField(null=True, blank=True)
-    is_current = models.BooleanField(default=True, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="prices", verbose_name="Товар")
+    price_type = models.CharField("Вид ціни", max_length=30, choices=TYPE_CHOICES)
+    currency = models.CharField("Валюта", max_length=3, choices=CURRENCY_CHOICES)
+    amount = models.DecimalField("Сума", max_digits=12, decimal_places=2)
+    source_sheet = models.CharField("Аркуш прайсу", max_length=100, blank=True, default="")
+    source_row = models.PositiveIntegerField("Рядок прайсу", null=True, blank=True)
+    is_current = models.BooleanField("Діє", default=True, db_index=True)
+    created_at = models.DateTimeField("Створено", auto_now_add=True)
+    updated_at = models.DateTimeField("Оновлено", auto_now=True)
 
     class Meta:
+        verbose_name = "Ціна"
+        verbose_name_plural = "Ціни"
         ordering = ("product", "price_type", "currency")
         constraints = [
             models.UniqueConstraint(
@@ -320,7 +337,7 @@ class CatalogProductPrice(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.product} {self.price_type} {self.amount} {self.currency}"
+        return f"{self.product}: {self.get_price_type_display()}, {self.amount} {self.currency}"
 
     def amount_in_uah(self):
         """Convert this price to UAH using the admin-managed exchange rate, so
@@ -343,15 +360,16 @@ class ExchangeRate(models.Model):
         choice for choice in CatalogProductPrice.CURRENCY_CHOICES if choice[0] != CatalogProductPrice.CURRENCY_UAH
     ]
 
-    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, unique=True)
+    currency = models.CharField("Валюта", max_length=3, choices=CURRENCY_CHOICES, unique=True)
     rate_to_uah = models.DecimalField(
+        "Курс до гривні",
         max_digits=10,
         decimal_places=4,
         null=True,
         blank=True,
         help_text="Скільки гривень коштує одна одиниця цієї валюти.",
     )
-    updated_at = models.DateTimeField(auto_now=True)
+    updated_at = models.DateTimeField("Оновлено", auto_now=True)
 
     class Meta:
         verbose_name = "Курс валюти"
@@ -400,26 +418,32 @@ class CatalogProductComponent(models.Model):
     ROLE_OPTION = "option"
     ROLE_COMPATIBLE_ACCESSORY = "compatible_accessory"
     ROLE_CHOICES = [
-        (ROLE_INDOOR, "Indoor"),
-        (ROLE_OUTDOOR, "Outdoor"),
-        (ROLE_PANEL, "Panel"),
-        (ROLE_REMOTE, "Remote"),
-        (ROLE_OPTION, "Option"),
+        (ROLE_INDOOR, "Внутрішній блок"),
+        (ROLE_OUTDOOR, "Зовнішній блок"),
+        (ROLE_PANEL, "Панель"),
+        (ROLE_REMOTE, "Пульт"),
+        (ROLE_OPTION, "Опція"),
         # Distinct from the roles above: those describe parts physically
         # included in one sellable set. This describes an accessory sold as
         # its own catalog entry (e.g. a central controller) that a customer
         # can additionally use with parent_product, without being bundled
         # into its price or "package contents".
-        (ROLE_COMPATIBLE_ACCESSORY, "Compatible accessory"),
+        (ROLE_COMPATIBLE_ACCESSORY, "Сумісний аксесуар"),
     ]
 
-    parent_product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="components")
-    component_product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="used_in_sets")
-    role = models.CharField(max_length=30, choices=ROLE_CHOICES)
-    quantity = models.PositiveSmallIntegerField(default=1)
-    notes = models.TextField(blank=True, default="")
+    parent_product = models.ForeignKey(
+        CatalogProduct, on_delete=models.CASCADE, related_name="components", verbose_name="Комплект"
+    )
+    component_product = models.ForeignKey(
+        CatalogProduct, on_delete=models.CASCADE, related_name="used_in_sets", verbose_name="Складова"
+    )
+    role = models.CharField("Роль", max_length=30, choices=ROLE_CHOICES)
+    quantity = models.PositiveSmallIntegerField("Кількість", default=1)
+    notes = models.TextField("Примітки", blank=True, default="")
 
     class Meta:
+        verbose_name = "Складова комплекту"
+        verbose_name_plural = "Складові комплектів"
         constraints = [
             models.UniqueConstraint(
                 fields=("parent_product", "component_product", "role"),
@@ -432,15 +456,17 @@ class CatalogProductComponent(models.Model):
 
 
 class CatalogProductImage(models.Model):
-    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="images")
-    image = models.ImageField(upload_to="catalog/products/", blank=True, null=True)
-    source_sheet = models.CharField(max_length=100, blank=True, default="")
-    anchor_row = models.PositiveIntegerField(null=True, blank=True)
-    anchor_col = models.PositiveIntegerField(null=True, blank=True)
-    is_primary = models.BooleanField(default=False, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="images", verbose_name="Товар")
+    image = models.ImageField("Файл", upload_to="catalog/products/", blank=True, null=True)
+    source_sheet = models.CharField("Аркуш прайсу", max_length=100, blank=True, default="")
+    anchor_row = models.PositiveIntegerField("Рядок", null=True, blank=True)
+    anchor_col = models.PositiveIntegerField("Стовпець", null=True, blank=True)
+    is_primary = models.BooleanField("Головне", default=False, db_index=True)
+    created_at = models.DateTimeField("Створено", auto_now_add=True)
 
     class Meta:
+        verbose_name = "Фото товару"
+        verbose_name_plural = "Фото товарів"
         constraints = [
             models.UniqueConstraint(
                 fields=("product", "source_sheet", "anchor_row", "anchor_col"),
@@ -453,15 +479,19 @@ class CatalogProductImage(models.Model):
 
 
 class CatalogProductImportSource(models.Model):
-    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name="import_sources")
-    source_file = models.CharField(max_length=255)
-    source_sheet = models.CharField(max_length=100)
-    source_row = models.PositiveIntegerField()
-    source_hash = models.CharField(max_length=64, db_index=True)
-    raw_row_json = models.JSONField(default=dict, blank=True)
-    imported_at = models.DateTimeField(auto_now=True)
+    product = models.ForeignKey(
+        CatalogProduct, on_delete=models.CASCADE, related_name="import_sources", verbose_name="Товар"
+    )
+    source_file = models.CharField("Файл", max_length=255)
+    source_sheet = models.CharField("Аркуш", max_length=100)
+    source_row = models.PositiveIntegerField("Рядок")
+    source_hash = models.CharField("Хеш", max_length=64, db_index=True)
+    raw_row_json = models.JSONField("Рядок прайсу", default=dict, blank=True)
+    imported_at = models.DateTimeField("Імпортовано", auto_now=True)
 
     class Meta:
+        verbose_name = "Джерело імпорту"
+        verbose_name_plural = "Джерела імпорту"
         constraints = [
             models.UniqueConstraint(
                 fields=("source_file", "source_sheet", "source_row"),
@@ -477,15 +507,17 @@ class CatalogProductImportSource(models.Model):
 
 
 class Review(models.Model):
-    conditioner = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    text = models.TextField()
-    rating = models.IntegerField(null=True)
-    is_superseded = models.BooleanField(default=False, db_index=True)
-    created_at = models.DateTimeField(default=timezone.now, db_index=True, editable=False)
-    updated_at = models.DateTimeField(auto_now=True)
+    conditioner = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, verbose_name="Товар")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="Користувач")
+    text = models.TextField("Текст")
+    rating = models.IntegerField("Оцінка", null=True)
+    is_superseded = models.BooleanField("Замінено новішим", default=False, db_index=True)
+    created_at = models.DateTimeField("Створено", default=timezone.now, db_index=True, editable=False)
+    updated_at = models.DateTimeField("Оновлено", auto_now=True)
 
     class Meta:
+        verbose_name = "Відгук"
+        verbose_name_plural = "Відгуки"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(rating__gte=1, rating__lte=5),
@@ -512,32 +544,37 @@ class ConditionerOrder(models.Model):
     name = models.CharField(max_length=100, verbose_name="Ім'я")
     phone = models.CharField(max_length=100, verbose_name="Телефон")
     address = models.CharField(max_length=100, verbose_name="Адреса")
-    conditioner = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT)
-    color = models.ForeignKey(Color, on_delete=models.SET_NULL, null=True, blank=True)
-    status = models.CharField(max_length=20, choices=ORDER_STATUS_CHOICES, default=ORDER_STATUS_NEW, db_index=True)
+    conditioner = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT, verbose_name="Товар")
+    color = models.ForeignKey(Color, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Колір")
+    status = models.CharField(
+        "Статус", max_length=20, choices=ORDER_STATUS_CHOICES, default=ORDER_STATUS_NEW, db_index=True
+    )
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="conditioner_orders",
+        verbose_name="Менеджер",
     )
-    admin_comment = models.TextField(blank=True, default="")
+    admin_comment = models.TextField("Коментар менеджера", blank=True, default="")
     # The offer shown to the customer when the order was placed. Catalog prices
     # and exchange rates change later; this is what was actually promised.
     price_amount = models.DecimalField("Ціна", max_digits=12, decimal_places=2, null=True, blank=True)
     price_currency = models.CharField("Валюта", max_length=3, blank=True, default="")
     price_uah = models.DecimalField("Ціна, грн", max_digits=14, decimal_places=2, null=True, blank=True)
-    source_page = models.CharField(max_length=255, blank=True, default="", db_index=True)
-    client_ip = models.GenericIPAddressField(null=True, blank=True)
-    unaccepted_reminded_at = models.DateTimeField(null=True, blank=True)
-    service_reminder_6m_sent_at = models.DateTimeField(null=True, blank=True)
-    service_reminder_12m_sent_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    source_page = models.CharField("Сторінка заявки", max_length=255, blank=True, default="", db_index=True)
+    client_ip = models.GenericIPAddressField("IP-адреса клієнта", null=True, blank=True)
+    unaccepted_reminded_at = models.DateTimeField("Нагадування про неприйняту заявку", null=True, blank=True)
+    service_reminder_6m_sent_at = models.DateTimeField("Нагадування про сервіс, 6 міс.", null=True, blank=True)
+    service_reminder_12m_sent_at = models.DateTimeField("Нагадування про сервіс, 12 міс.", null=True, blank=True)
+    completed_at = models.DateTimeField("Завершено", null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField("Створено", auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField("Оновлено", auto_now=True)
 
     class Meta:
+        verbose_name = "Заявка на товар"
+        verbose_name_plural = "Заявки на товари"
         ordering = ("-created_at",)
         indexes = [
             models.Index(fields=("status", "created_at")),

@@ -31,6 +31,8 @@ class NotificationOutbox(models.Model):
     sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        verbose_name = "Сповіщення"
+        verbose_name_plural = "Черга сповіщень"
         ordering = ("created_at",)
         indexes = [
             models.Index(fields=("status", "next_attempt_at")),
@@ -106,6 +108,8 @@ class TelegramUpdate(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        verbose_name = "Оновлення Telegram"
+        verbose_name_plural = "Оновлення Telegram"
         ordering = ("-created_at",)
 
     def __str__(self):
@@ -158,6 +162,8 @@ class OrderStatusEvent(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
+        verbose_name = "Зміна статусу"
+        verbose_name_plural = "Історія статусів"
         ordering = ("-created_at", "-pk")
         indexes = [models.Index(fields=("order_type", "order_id", "created_at"))]
 

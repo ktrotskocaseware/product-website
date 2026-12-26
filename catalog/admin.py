@@ -217,11 +217,11 @@ class ConditionerOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
     search_fields = ("name", "phone", "address", "conditioner__name", "source_page", "admin_comment")
     list_select_related = ("conditioner", "color", "manager")
     fieldsets = (
-        ("Client", {"fields": ("name", "phone", "address")}),
-        ("Order", {"fields": ("conditioner", "color", "price_amount", "price_currency", "price_uah")}),
-        ("Workflow", {"fields": ("status", "manager", "admin_comment")}),
+        ("Клієнт", {"fields": ("name", "phone", "address")}),
+        ("Заявка", {"fields": ("conditioner", "color", "price_amount", "price_currency", "price_uah")}),
+        ("Обробка", {"fields": ("status", "manager", "admin_comment")}),
         (
-            "Meta",
+            "Службові дані",
             {
                 "fields": (
                     "source_page",

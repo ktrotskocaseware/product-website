@@ -15,5 +15,9 @@ class CompanyInfo(models.Model):
             raise ValidationError("Може існувати лише один запис CompanyInfo")
         super(CompanyInfo, self).save(*args, **kwargs)
 
+    class Meta:
+        verbose_name = "Контакти компанії"
+        verbose_name_plural = "Контакти компанії"
+
     def __str__(self):
         return "Інформація про компанію"

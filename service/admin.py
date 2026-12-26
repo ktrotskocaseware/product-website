@@ -28,10 +28,10 @@ class OrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
     search_fields = ("name", "phone", "place", "source_page", "admin_comment")
     list_select_related = ("manager",)
     fieldsets = (
-        ("Client", {"fields": ("name", "phone", "place")}),
-        ("Workflow", {"fields": ("status", "manager", "admin_comment")}),
+        ("Клієнт", {"fields": ("name", "phone", "place")}),
+        ("Обробка", {"fields": ("status", "manager", "admin_comment")}),
         (
-            "Meta",
+            "Службові дані",
             {
                 "fields": (
                     "source_page",
@@ -75,10 +75,10 @@ class ServiceOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
     search_fields = ("name", "phone", "place", "address", "source_page", "admin_comment")
     list_select_related = ("manager",)
     fieldsets = (
-        ("Client", {"fields": ("name", "phone", "address", "place")}),
-        ("Workflow", {"fields": ("status", "manager", "admin_comment")}),
+        ("Клієнт", {"fields": ("name", "phone", "address", "place")}),
+        ("Обробка", {"fields": ("status", "manager", "admin_comment")}),
         (
-            "Meta",
+            "Службові дані",
             {
                 "fields": (
                     "source_page",
@@ -114,9 +114,9 @@ class BotLeadAdmin(StaleEditProtectionMixin, admin.ModelAdmin):
     list_display_links = ("telegram_user_id",)
     readonly_fields = ("telegram_dialog_link",)
     fieldsets = (
-        ("Client", {"fields": ("telegram_user_id", "telegram_username", "telegram_dialog_link", "full_name", "phone")}),
-        ("Request", {"fields": ("intent", "message")}),
-        ("Workflow", {"fields": ("status", "manager")}),
+        ("Клієнт", {"fields": ("telegram_user_id", "telegram_username", "telegram_dialog_link", "full_name", "phone")}),
+        ("Запит", {"fields": ("intent", "message")}),
+        ("Обробка", {"fields": ("status", "manager")}),
     )
 
     @admin.display(description="Telegram")

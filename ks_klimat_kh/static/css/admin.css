@@ -129,3 +129,11 @@ input[type="reset"]:hover {
         grid-template-columns: 1fr;
     }
 }
+
+/* The captions stay light in the dark theme, where Django makes their links light too. */
+.module caption a:link,
+.module caption a:visited,
+#nav-sidebar .current-app .section:link,
+#nav-sidebar .current-app .section:visited {
+    color: #0a63b0;
+}
