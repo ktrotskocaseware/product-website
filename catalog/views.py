@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
 from ks_klimat_kh.lead_messages import DUPLICATE_SUBMISSION_MESSAGE, build_order_confirmation_message
+from ks_klimat_kh.money import format_uah
 from ks_klimat_kh.query_params import clean_text, parse_positive_int
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip, rate_limited_response
 from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
@@ -245,7 +246,7 @@ def _product_seo_description(conditioner):
     """Mention only the facts that are actually known for this product."""
     facts = []
     if conditioner.primary_price_uah:
-        facts.append(f"ціна {conditioner.primary_price_uah:.0f} грн")
+        facts.append(f"ціна {format_uah(conditioner.primary_price_uah)}")
     facts.append(f"виробник {conditioner.brand.name}")
     if conditioner.recommended_area_m2:
         facts.append(f"площа до {conditioner.recommended_area_m2} м²")

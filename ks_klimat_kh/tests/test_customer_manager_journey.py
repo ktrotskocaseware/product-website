@@ -53,7 +53,7 @@ class CustomerManagerJourneyTests(TestCase):
         product_page = self.client.get(product_url)
         self.assertEqual(product_page.status_code, 200)
         self.assertContains(product_page, "Journey Air 12")
-        self.assertContains(product_page, "24999,00 UAH")
+        self.assertContains(product_page, "24\u00a0999\u00a0грн")
         self.assertContains(product_page, 'name="color"')
 
         customer_response = self.client.post(

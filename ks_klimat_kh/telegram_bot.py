@@ -17,6 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from catalog.models import CatalogProduct, ConditionerOrder
 from ks_klimat_kh.models import TelegramUpdate, get_telegram_manager_chat_ids
+from ks_klimat_kh.money import format_uah
 from ks_klimat_kh.order_status import ORDER_STATUS_DONE, ORDER_STATUS_IN_PROGRESS, ORDER_STATUS_NEW, transition_order
 from ks_klimat_kh.telegram_notify import enqueue_telegram_notification
 from service.models import BotLead, Order, ServiceOrder
@@ -249,7 +250,7 @@ def _site_url(path):
 def _format_price(product):
     if product.primary_price_uah is not None:
         prefix = "≈ " if product.primary_price_is_foreign else ""
-        text = f"{prefix}{product.primary_price_uah} UAH"
+        text = f"{prefix}{format_uah(product.primary_price_uah)}"
         if product.primary_price_is_foreign:
             text += f" ({product.primary_price} {product.primary_currency})"
         return text
