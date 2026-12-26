@@ -1,7 +1,12 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from ks_klimat_kh.admin_mixins import AssignmentFilter, FreshnessFilter, OrderWorkflowAdminMixin
+from ks_klimat_kh.admin_mixins import (
+    AssignmentFilter,
+    FreshnessFilter,
+    OrderWorkflowAdminMixin,
+    StaleEditProtectionMixin,
+)
 
 from .models import AirConditioningService, BotLead, Order, ServiceOrder, ServiceOrderItem
 
@@ -91,7 +96,7 @@ class ServiceOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(BotLead)
-class BotLeadAdmin(admin.ModelAdmin):
+class BotLeadAdmin(StaleEditProtectionMixin, admin.ModelAdmin):
     list_display = (
         "created_at",
         "intent",
