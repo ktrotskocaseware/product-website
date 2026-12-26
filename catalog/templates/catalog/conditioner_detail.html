@@ -112,7 +112,7 @@
     <section class="product-info-grid">
         <article class="product-panel">
             <h2>Опис</h2>
-            <p>{{ conditioner.description }}</p>
+            <p>{{ description }}</p>
         </article>
 
         <article class="product-panel">
@@ -120,13 +120,16 @@
             <dl class="product-specs">
                 <div><dt>Виробник</dt><dd>{{ conditioner.brand.name }}</dd></div>
                 <div><dt>Тип</dt><dd>{{ conditioner.get_conditioner_type_display }}</dd></div>
-                <div><dt>Рекомендована площа</dt><dd>{% if conditioner.recommended_area_m2 %}до {{ conditioner.recommended_area_m2 }} м²{% else %}-{% endif %}</dd></div>
+                {% if conditioner.recommended_area_m2 %}<div><dt>Рекомендована площа</dt><dd>до {{ conditioner.recommended_area_m2 }} м²</dd></div>{% endif %}
                 <div><dt>Гарантія</dt><dd>{{ conditioner.warranty_months }} міс.</dd></div>
                 <div><dt>Наявність</dt><dd>{% if conditioner.is_in_stock %}В наявності{% else %}Немає в наявності{% endif %}</dd></div>
-                <div><dt>Потужність</dt><dd>{% if conditioner.power_btu %}{{ conditioner.power_btu }} BTU{% else %}-{% endif %}</dd></div>
-                <div><dt>Енергоефективність</dt><dd>{{ conditioner.energy_class|default:"-" }}</dd></div>
-                <div><dt>Країна</dt><dd>{{ conditioner.country|default:"-" }}</dd></div>
-                <div><dt>Рейтинг</dt><dd>{% if review_rating_count %}{{ review_rating_avg|floatformat:"1" }} з 5, ({{ review_rating_count }}){% else %}-{% endif %}</dd></div>
+                {% for label, value in technical_specs %}
+                    <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+                {% endfor %}
+                {% if conditioner.power_btu %}<div><dt>Потужність</dt><dd>{{ conditioner.power_btu }} BTU</dd></div>{% endif %}
+                {% if conditioner.energy_class %}<div><dt>Клас енергоефективності</dt><dd>{{ conditioner.energy_class }}</dd></div>{% endif %}
+                {% if conditioner.country %}<div><dt>Країна виробництва</dt><dd>{{ conditioner.country }}</dd></div>{% endif %}
+                {% if review_rating_count %}<div><dt>Рейтинг</dt><dd>{{ review_rating_avg|floatformat:"1" }} з 5, ({{ review_rating_count }})</dd></div>{% endif %}
             </dl>
         </article>
 

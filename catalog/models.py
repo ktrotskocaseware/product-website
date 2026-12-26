@@ -51,6 +51,16 @@ class Color(models.Model):
         return self.name
 
 
+# Price-list notation that customers would not understand. "HEAT PUMP" there only
+# means that the air conditioner can heat, so the product type is shown instead.
+SOURCE_TYPE_LABELS = {
+    "vrf": "VRF-система",
+    "INVERTER": "Інверторний",
+    "ON/OFF": "Неінверторний",
+    "HEAT PUMP": "",
+}
+
+
 class CatalogProductQuerySet(models.QuerySet):
     def public(self):
         return self.filter(
@@ -217,9 +227,10 @@ class CatalogProduct(models.Model):
         return bool(self.primary_offer) and self.primary_offer.currency != CatalogProductPrice.CURRENCY_UAH
 
     def get_conditioner_type_display(self):
+        source_type = self.specs.get("source_product_type")
         return (
             self.specs.get("legacy_conditioner_type")
-            or self.specs.get("source_product_type")
+            or SOURCE_TYPE_LABELS.get(source_type, source_type)
             or self.get_product_type_display()
         )
 

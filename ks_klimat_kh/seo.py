@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db.models import Avg, Count
 from django.templatetags.static import static
 
+from catalog.descriptions import product_description
+
 
 def safe_json_ld(data):
     return (
@@ -79,7 +81,7 @@ def product_schema(request, conditioner, reviews):
         "url": absolute_url(request, request.path),
         "sku": conditioner.model or conditioner.slug,
         "model": conditioner.model,
-        "description": conditioner.description or conditioner.short_description or conditioner.name,
+        "description": product_description(conditioner),
         "brand": {
             "@type": "Brand",
             "name": conditioner.brand.name,

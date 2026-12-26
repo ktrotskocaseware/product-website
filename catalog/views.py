@@ -17,8 +17,10 @@ from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_sch
 from ks_klimat_kh.submissions import SubmissionGuard
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
+from .descriptions import product_description
 from .forms import ConditionerOrderForm, ReviewForm
 from .models import CatalogProduct, CatalogProductComponent, Color, Company, Review
+from .product_specs import product_specs
 
 PUBLIC_CATALOG_PRODUCT_TYPES = CatalogProduct.PUBLIC_TYPES
 
@@ -296,6 +298,8 @@ def conditioner_detail(request, slug):
         {
             "seo_title": f"{conditioner.name} купити в Харкові | KS KLIMAT KH",
             "seo_description": _product_seo_description(conditioner),
+            "description": product_description(conditioner),
+            "technical_specs": product_specs(conditioner),
             "seo_image": seo_image,
             "structured_data": product_schema(request, conditioner, reviews),
             "breadcrumb_data": breadcrumb_schema(
