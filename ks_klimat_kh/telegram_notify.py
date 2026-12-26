@@ -110,6 +110,15 @@ def notify_service_order(order, request_path=""):
     return enqueue_telegram_notification("service_order_created", f"service-order-created:{order.id}", text)
 
 
+def _order_price(order):
+    if order.price_amount is None:
+        return "уточнити"
+    price = f"{order.price_amount} {order.price_currency}"
+    if order.price_uah is not None and order.price_currency != "UAH":
+        price += f" (≈ {order.price_uah} UAH)"
+    return price
+
+
 def notify_conditioner_order(order, request_path=""):
     color_name = order.color.name if order.color else "-"
     text = (
@@ -120,6 +129,7 @@ def notify_conditioner_order(order, request_path=""):
         f"Адреса: {_e(order.address)}\n"
         f"Товар: {_e(order.conditioner.name)}\n"
         f"Колір: {_e(color_name)}\n"
+        f"Ціна: {_e(_order_price(order))}\n"
         f"Сторінка: {_page_link(request_path or order.source_page)}"
     )
     return enqueue_telegram_notification("conditioner_order_created", f"conditioner-order-created:{order.id}", text)

@@ -460,7 +460,12 @@ class ConditionerOrder(models.Model):
         related_name="conditioner_orders",
     )
     admin_comment = models.TextField(blank=True, default="")
-    source_page = models.CharField(max_length=100, blank=True, default="", db_index=True)
+    # The offer shown to the customer when the order was placed. Catalog prices
+    # and exchange rates change later; this is what was actually promised.
+    price_amount = models.DecimalField("Ціна", max_digits=12, decimal_places=2, null=True, blank=True)
+    price_currency = models.CharField("Валюта", max_length=3, blank=True, default="")
+    price_uah = models.DecimalField("Ціна, грн", max_digits=14, decimal_places=2, null=True, blank=True)
+    source_page = models.CharField(max_length=255, blank=True, default="", db_index=True)
     client_ip = models.GenericIPAddressField(null=True, blank=True)
     unaccepted_reminded_at = models.DateTimeField(null=True, blank=True)
     service_reminder_6m_sent_at = models.DateTimeField(null=True, blank=True)

@@ -257,6 +257,9 @@ def conditioner_detail(request, slug):
                 order.client_ip = get_client_ip(request)
                 order.save()
                 notify_conditioner_order(order, absolute_url(request, request.get_full_path()))
+                order.price_amount = conditioner.primary_price
+                order.price_currency = conditioner.primary_currency
+                order.price_uah = conditioner.primary_price_uah
             messages.success(request, build_order_confirmation_message(order.id), extra_tags="toast-order-accepted")
             return redirect("conditioner_detail", slug=conditioner.slug)
 

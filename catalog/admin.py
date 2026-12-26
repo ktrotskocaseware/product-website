@@ -161,13 +161,14 @@ class ConditionerOrderAdmin(OrderWorkflowAdminMixin, admin.ModelAdmin):
         "age_display",
     )
     list_display_links = ("name",)
+    readonly_fields = OrderWorkflowAdminMixin.readonly_fields + ("price_amount", "price_currency", "price_uah")
     list_editable = ("status", "manager")
     list_filter = ("status", AssignmentFilter, FreshnessFilter, "conditioner", "color", "manager", "created_at")
     search_fields = ("name", "phone", "address", "conditioner__name", "source_page", "admin_comment")
     list_select_related = ("conditioner", "color", "manager")
     fieldsets = (
         ("Client", {"fields": ("name", "phone", "address")}),
-        ("Order", {"fields": ("conditioner", "color")}),
+        ("Order", {"fields": ("conditioner", "color", "price_amount", "price_currency", "price_uah")}),
         ("Workflow", {"fields": ("status", "manager", "admin_comment")}),
         (
             "Meta",
