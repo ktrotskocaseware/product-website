@@ -150,7 +150,7 @@
                 <path d="M21 17l-3 3-3-3"></path>
             </svg>
             <span class="sr-only">Сортування</span>
-            <select name="sort" class="sort-select" onchange="this.form.submit()">
+            <select name="sort" class="sort-select" data-autosubmit>
                 {% for value, label in sort_choices %}
                     <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}

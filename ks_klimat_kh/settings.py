@@ -127,7 +127,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "ks_klimat_kh.middleware.PermissionsPolicyMiddleware",
+    "ks_klimat_kh.middleware.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -151,6 +151,21 @@ ROOT_URLCONF = {
     "frontend": "ks_klimat_kh.frontend_urls",
     "backend": "ks_klimat_kh.backend_urls",
 }.get(SERVICE_ROLE, "ks_klimat_kh.urls")
+# Everything is served from this site: no CDN, no inline scripts. Product colour
+# swatches use inline style attributes. Google is the only external form target.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self' https://accounts.google.com",
+        "frame-ancestors 'none'",
+    ]
+)
+
 
 TEMPLATES = [
     {

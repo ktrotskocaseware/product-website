@@ -4,6 +4,7 @@
 
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/auth.css' %}">
+    <script src="{% static 'js/auth.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -24,7 +25,7 @@
             <div class="password-row">
                 {{ form.password }}
                 <label class="show-password">
-                    <input type="checkbox" id="toggle-password-login">
+                    <input type="checkbox" data-toggle-password="{{ form.password.id_for_label }}">
                     Показати пароль
                 </label>
             </div>
@@ -46,14 +47,4 @@
         <p class="auth-alt">Ще немає акаунта? <a href="{% url 'account_signup' %}">Зареєструватися</a></p>
     </div>
 </div>
-
-<script>
-    const toggleLogin = document.getElementById('toggle-password-login');
-    const passwordLogin = document.getElementById('{{ form.password.id_for_label }}');
-    if (toggleLogin && passwordLogin) {
-        toggleLogin.addEventListener('change', () => {
-            passwordLogin.type = toggleLogin.checked ? 'text' : 'password';
-        });
-    }
-</script>
 {% endblock %}
