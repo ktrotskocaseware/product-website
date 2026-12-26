@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -48,7 +49,7 @@ class ProductionSettingsTests(TestCase):
         )
         env.pop("SECRET_KEY", None)
         result = subprocess.run(
-            [os.path.join(os.getcwd(), "venv", "Scripts", "python.exe"), "manage.py", "check"],
+            [sys.executable, "manage.py", "check"],
             cwd=os.getcwd(),
             env=env,
             capture_output=True,
