@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.templatetags.static import static
 
 from company_info.models import CompanyInfo
 
@@ -32,7 +33,7 @@ def site_metadata(request):
         "site_name": getattr(settings, "SITE_NAME", "KS KLIMAT KH"),
         "site_url": site_url,
         "canonical_url": canonical_url,
-        "default_seo_image": f"{site_url}{settings.MEDIA_URL}logos/ks_klimat_kh.PNG" if site_url else "",
+        "default_seo_image": f"{site_url}{static('img/og.jpg')}" if site_url else "",
         "default_seo_description": (
             "KS KLIMAT KH: чистка, ремонт, сервіс і продаж кондиціонерів у Харкові. "
             "Консультація, виїзд майстра та підбір кондиціонера під приміщення."

@@ -1,0 +1,38 @@
+{% load static %}
+<footer class="site-footer">
+    <div class="footer-left">
+        <h2 class="footer-title">Зв'язатися з нами</h2>
+        <ul>
+            <li>Адреса: {{ header_contacts.address|default:"Харків" }}</li>
+            {% if header_contacts.email %}
+                <li>Email: <a href="mailto:{{ header_contacts.email }}">{{ header_contacts.email }}</a></li>
+            {% endif %}
+            {% if header_phone %}
+                <li>Телефон: <a href="tel:{{ header_phone_href }}">{{ header_phone }}</a></li>
+            {% endif %}
+            <li><a href="{% url 'policy' %}">Політика конфіденційності</a></li>
+        </ul>
+    </div>
+
+    <div class="footer-social">
+        <ul class="social-list">
+            <li class="social-items">
+                {% if header_contacts.instagram_link %}
+                    <a class="social-link" href="{{ header_contacts.instagram_link }}" rel="noopener">
+                        <img src="{% static 'img/instagram.webp' %}" alt="Instagram" width="40" height="40">
+                    </a>
+                {% endif %}
+                {% if header_contacts.telegram_link %}
+                    <a class="social-link" href="{{ header_contacts.telegram_link }}" rel="noopener">
+                        <img src="{% static 'img/telegram.webp' %}" alt="Telegram" width="40" height="40">
+                    </a>
+                {% endif %}
+                {% if header_contacts.viber_link %}
+                    <a class="social-link" href="{{ header_contacts.viber_link }}" rel="noopener">
+                        <img src="{% static 'img/viber.webp' %}" alt="Viber" width="40" height="40">
+                    </a>
+                {% endif %}
+            </li>
+        </ul>
+    </div>
+</footer>

@@ -1,13 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block address %} {{ contacts.address }} {% endblock %}
-{% block email %} {{ contacts.email }} {% endblock %}
-{% block phone %} {{ contacts.phone }} {% endblock %}
-{% block instagram_link %} {{ contacts.instagram_link }} {% endblock %}
-{% block telegram_link %} {{ contacts.telegram_link }} {% endblock %}
-{% block viber_link %} {{ contacts.viber_link }} {% endblock %}
-
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/policy/policy.css' %}">
 {% endblock %}

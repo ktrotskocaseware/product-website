@@ -1,17 +1,10 @@
 {% extends 'base.html' %}
 {% load static order_forms %}
 
-{% block address %} {{ contacts.address }} {% endblock %}
-{% block email %} {{ contacts.email }} {% endblock %}
-{% block phone %} {{ contacts.phone }} {% endblock %}
-{% block instagram_link %} {{ contacts.instagram_link }} {% endblock %}
-{% block telegram_link %} {{ contacts.telegram_link }} {% endblock %}
-{% block viber_link %} {{ contacts.viber_link }} {% endblock %}
-
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/home/home.css' %}?v=20260621e">
-    <script src="{% static 'js/popup.js' %}?v=20260621b"></script>
-    <script src="{% static 'js/home.js' %}"></script>
+    <script src="{% static 'js/popup.js' %}?v=20261226" defer></script>
+    <script src="{% static 'js/home.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -69,6 +62,7 @@
                     </label>
                 </fieldset>
                 {% if form.option.errors %}<div class="form-errors">{{ form.option.errors }}</div>{% endif %}
+                <p class="form-consent">Надсилаючи форму, ви погоджуєтеся з <a href="{% url 'policy' %}">політикою конфіденційності</a>.</p>
                 <button type="submit" class="submit-button">Надіслати заявку</button>
             </form>
             <button class="close-button" id="close-popup-button" aria-label="Закрити форму">×</button>
@@ -80,27 +74,27 @@
 
 <div class="cleaning-list">
     <div class="cleaning-item item-1">
-        <img src="{{ MEDIA_URL }}home/photo_6.png" alt="Конденсація" width="512" height="512" loading="lazy" decoding="async">
+        <img src="{% static 'img/home/water-leak.webp' %}" alt="Конденсація" width="160" height="160" loading="lazy" decoding="async">
         <p>У вас почала текти вода з кондиціонера</p>
     </div>
 
     <div class="cleaning-item item-2">
-        <img src="{{ MEDIA_URL }}home/photo_1.png" alt="Немає гріючого / охолоджуючого повітря" width="452" height="327" loading="lazy" decoding="async">
+        <img src="{% static 'img/home/no-cooling.webp' %}" alt="Немає гріючого / охолоджуючого повітря" width="160" height="116" loading="lazy" decoding="async">
         <p>Прилад не гріє і не охолоджує, як раніше</p>
     </div>
 
     <div class="cleaning-item item-3">
-        <img src="{{ MEDIA_URL }}home/photo_2.png" alt="Неприємний запах" width="354" height="372" loading="lazy" decoding="async">
+        <img src="{% static 'img/home/bad-smell.webp' %}" alt="Неприємний запах" width="152" height="160" loading="lazy" decoding="async">
         <p>Під час роботи в приміщенні з'являється неприємний запах</p>
     </div>
 
     <div class="cleaning-item item-5">
-        <img src="{{ MEDIA_URL }}home/photo_4.png" alt="Немає чищення протягом року" width="351" height="366" loading="lazy" decoding="async">
+        <img src="{% static 'img/home/no-yearly-cleaning.webp' %}" alt="Немає чищення протягом року" width="153" height="160" loading="lazy" decoding="async">
         <p>Ви не проводили комплексне чищення понад рік</p>
     </div>
 
     <div class="cleaning-item item-6">
-        <img src="{{ MEDIA_URL }}home/photo_5.png" alt="Килим та домашні тварини" width="463" height="460" loading="lazy" decoding="async">
+        <img src="{% static 'img/home/carpet-and-pets.webp' %}" alt="Килим та домашні тварини" width="160" height="159" loading="lazy" decoding="async">
         <p>У вас килимове покриття і домашні тварини</p>
     </div>
 </div>
@@ -138,14 +132,14 @@
     </ul>
     <div class="photo-container">
         <div class="carousel">
-            <img src="{{ MEDIA_URL }}home/7beca200ef016ac3be3ffc80cfc153fa.png" class="is-active" alt="Розбирання внутрішнього блоку кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/4istka_s_razborom.jpg" alt="Чистка кондиціонера з розбором" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/Master_promyl_soderz.jpg" alt="Майстер промиває теплообмінник кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/0_orig.jpg" alt="Промивка внутрішнього блоку кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/filtr.jpg" alt="Миття фільтрів кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/167578_1683100683_0.jpg" alt="Видалення забруднень із кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/uefifgga9t0_5d0a2e0c6310b.jpg" alt="Антибактеріальна обробка кондиціонера" loading="lazy" decoding="async">
-            <img src="{{ MEDIA_URL }}home/moyka-vneshnego-bloka.jpg" alt="Миття зовнішнього блоку кондиціонера" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/disassembly.webp' %}" class="is-active" alt="Розбирання внутрішнього блоку кондиціонера" width="396" height="352" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/cleaning-disassembled.webp' %}" alt="Чистка кондиціонера з розбором" width="620" height="460" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/wash-heat-exchanger.webp' %}" alt="Майстер промиває теплообмінник кондиціонера" width="900" height="721" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/wash-indoor-unit.webp' %}" alt="Промивка внутрішнього блоку кондиціонера" width="900" height="675" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/wash-filters.webp' %}" alt="Миття фільтрів кондиціонера" width="736" height="498" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/remove-dirt.webp' %}" alt="Видалення забруднень із кондиціонера" width="866" height="612" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/antibacterial-treatment.webp' %}" alt="Антибактеріальна обробка кондиціонера" width="900" height="675" loading="lazy" decoding="async">
+            <img src="{% static 'img/home/wash-outdoor-unit.webp' %}" alt="Миття зовнішнього блоку кондиціонера" width="900" height="705" loading="lazy" decoding="async">
         </div>
     </div>
 </div>

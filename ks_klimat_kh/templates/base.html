@@ -7,7 +7,7 @@
     <title>{% block title %}{{ seo_title|default:site_name }}{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}{{ seo_description|default:default_seo_description }}{% endblock %}">
     <link rel="canonical" href="{% block canonical_url %}{{ canonical_url }}{% endblock %}">
-    {% if seo_noindex %}<meta name="robots" content="noindex,follow">{% endif %}
+    {% if seo_noindex or '/accounts/' in request.path %}<meta name="robots" content="noindex,follow">{% endif %}
     <meta property="og:locale" content="uk_UA">
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
     <meta property="og:site_name" content="{{ site_name }}">
@@ -15,12 +15,12 @@
     <meta property="og:description" content="{% block og_description %}{{ seo_description|default:default_seo_description }}{% endblock %}">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:image" content="{% block og_image %}{{ seo_image|default:default_seo_image }}{% endblock %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'css/base.css' %}?v=20260621">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/base.css' %}?v=20261226">
     <link rel="stylesheet" type="text/css" href="{% static 'css/header.css' %}?v=20260621b">
     <link rel="stylesheet" type="text/css" href="{% static 'css/toast.css' %}?v=20260621">
     <script src="{% static 'js/toast.js' %}?v=20260621" defer></script>
     <script src="{% static 'js/header.js' %}?v=20260621" defer></script>
-    <link rel="icon" type="image/x-icon" href="{{ MEDIA_URL }}logos/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
     {% if structured_data %}
         <script type="application/ld+json">{{ structured_data|safe }}</script>
     {% endif %}
@@ -62,32 +62,7 @@
     </main>
 
     {% block footer %}
-        <footer class="site-footer">
-            <div class="footer-left">
-                <h4>Зв'язатися з нами</h4>
-                <ul>
-                    <li>Адреса: {% block address %}Харків{% endblock %}</li>
-                    <li>email: {% block email %}Default email{% endblock %}</li>
-                    <li>Телефон: {% block phone %}Default Phone{% endblock %}</li>
-                </ul>
-            </div>
-
-            <div class="footer-social">
-                <ul class="social-list">
-                    <li class="social-items">
-                        <a class="social-link" href="{% block instagram_link %}{% endblock %}">
-                            <img src="{{ MEDIA_URL }}logos/Instagram.png" alt="Instagram" width=40px>
-                        </a>
-                        <a class="social-link" href="{% block telegram_link %}{% endblock %}">
-                            <img src="{{ MEDIA_URL }}logos/Telegram.png" alt="Telegram" width=40px>
-                        </a>
-                        <a class="social-link" href="{% block viber_link %}{% endblock %}">
-                            <img src="{{ MEDIA_URL }}logos/Viber.png" alt="Viber" width=40px>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </footer>
+        {% include 'footer.html' %}
     {% endblock %}  
 </body>
 </html>

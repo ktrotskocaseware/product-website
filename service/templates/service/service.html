@@ -1,33 +1,9 @@
 {% extends 'base.html' %}
 {% load static order_forms %}
 
-{% block address %}
-    {{ contacts.address }}
-{% endblock %}
-
-{% block email %}
-    {{ contacts.email }}
-{% endblock %}
-
-{% block phone %}
-    {{ contacts.phone }}
-{% endblock %}
-
-{% block instagram_link %}
-    {{ contacts.instagram_link }}
-{% endblock %}
-
-{% block telegram_link %}
-    {{ contacts.telegram_link }}
-{% endblock %}
-
-{% block viber_link %}
-    {{ contacts.viber_link }}
-{% endblock %}
-
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/service/service.css' %}">
-    <script src="{% static 'js/popup.js' %}?v=20260621b"></script>
+    <script src="{% static 'js/popup.js' %}?v=20261226" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -54,7 +30,7 @@
     </div>
 
     <div class="image-section">
-        <img src="{{ MEDIA_URL }}service/PhotoRoom-20231113_215321.png" alt="Фото сервісу" class="floating-image" width="715" height="502">
+        <img src="{% static 'img/service.webp' %}" alt="Фото сервісу" class="floating-image" width="715" height="502">
     </div>
 </div>
 
@@ -111,6 +87,7 @@
                 {% endif %}
             </fieldset>
 
+            <p class="form-consent">Надсилаючи форму, ви погоджуєтеся з <a href="{% url 'policy' %}">політикою конфіденційності</a>.</p>
             <button type="submit" class="submit-button">Замовити сервіс</button>
         </form>
         <button class="close-button" id="close-popup-button" aria-label="Закрити форму">×</button>

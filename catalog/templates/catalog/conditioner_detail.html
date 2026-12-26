@@ -1,17 +1,10 @@
 {% extends 'base.html' %}
 {% load static order_forms %}
 
-{% block address %}{{ contacts.address }}{% endblock %}
-{% block email %}{{ contacts.email }}{% endblock %}
-{% block phone %}{{ contacts.phone }}{% endblock %}
-{% block instagram_link %}{{ contacts.instagram_link }}{% endblock %}
-{% block telegram_link %}{{ contacts.telegram_link }}{% endblock %}
-{% block viber_link %}{{ contacts.viber_link }}{% endblock %}
-
 {% block extra_head %}
     <link rel="stylesheet" type="text/css" href="{% static 'css/conditioner_detail.css' %}?v=20260621b">
-    <script src="{% static 'js/popup.js' %}?v=20260621b"></script>
-    <script src="{% static 'js/product_gallery.js' %}?v=20260621"></script>
+    <script src="{% static 'js/popup.js' %}?v=20261226" defer></script>
+    <script src="{% static 'js/product_gallery.js' %}?v=20260621" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -25,7 +18,7 @@
         <div class="product-gallery">
             <div class="product-main-image">
                 {% if gallery_images %}
-                    <img src="{{ gallery_images.0.url }}" alt="{{ conditioner.name }}" loading="lazy" decoding="async">
+                    <img src="{{ gallery_images.0.url }}" alt="{{ conditioner.name }}" fetchpriority="high" decoding="async">
                 {% else %}
                     <span class="product-image-placeholder">Фото очікується</span>
                 {% endif %}
@@ -213,6 +206,7 @@
                 {% if order_form.color.errors %}<div class="form-errors">{{ order_form.color.errors }}</div>{% endif %}
                 {% endif %}
 
+                <p class="form-consent">Надсилаючи форму, ви погоджуєтеся з <a href="{% url 'policy' %}">політикою конфіденційності</a>.</p>
                 <button type="submit" class="submit-button">
                     {% if conditioner.is_in_stock %}Надіслати заявку{% else %}Надіслати запит на постачання{% endif %}
                 </button>
@@ -229,11 +223,11 @@
                     {% csrf_token %}
                     <label for="rating">Оцінка товару:</label>
                     <div class="rating-stars">
-                        <input type="radio" name="rating" value="1" id="star1"><label for="star1" class="star">★</label>
-                        <input type="radio" name="rating" value="2" id="star2"><label for="star2" class="star">★</label>
-                        <input type="radio" name="rating" value="3" id="star3"><label for="star3" class="star">★</label>
-                        <input type="radio" name="rating" value="4" id="star4"><label for="star4" class="star">★</label>
-                        <input type="radio" name="rating" value="5" id="star5"><label for="star5" class="star">★</label>
+                        <input type="radio" name="rating" value="1" id="star1" aria-label="1 з 5"><label for="star1" class="star">★</label>
+                        <input type="radio" name="rating" value="2" id="star2" aria-label="2 з 5"><label for="star2" class="star">★</label>
+                        <input type="radio" name="rating" value="3" id="star3" aria-label="3 з 5"><label for="star3" class="star">★</label>
+                        <input type="radio" name="rating" value="4" id="star4" aria-label="4 з 5"><label for="star4" class="star">★</label>
+                        <input type="radio" name="rating" value="5" id="star5" aria-label="5 з 5"><label for="star5" class="star">★</label>
                     </div>
 
                     <label for="text">Ваш відгук:</label>

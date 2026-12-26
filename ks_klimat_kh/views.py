@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 
 from ks_klimat_kh.rate_limit import check_rate_limit, rate_limited_response
 
@@ -49,4 +50,6 @@ def page_not_found(request, exception):
 
 
 def server_error(request):
-    return render(request, "errors/500.html", status=500)
+    """Rendered without a request, so no context processor queries a database
+    that may be the very thing that failed."""
+    return HttpResponse(render_to_string("errors/500.html"), status=500)

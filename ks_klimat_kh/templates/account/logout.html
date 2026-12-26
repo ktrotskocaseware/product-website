@@ -9,14 +9,14 @@
 
 <div class="auth-page">
     <div class="auth-card auth-card--center">
-        <h2>Sign out</h2>
-        <p class="auth-description">Are you sure you want to sign out?</p>
+        <h2>Вихід</h2>
+        <p class="auth-description">Ви справді хочете вийти?</p>
 
         <form method="post" action="{% url 'account_logout' %}">
             {% csrf_token %}
             <div class="auth-actions">
-                <button type="submit">Sign out</button>
-                <a class="auth-secondary" href="{% url 'home' %}">Stay signed in</a>
+                <button type="submit">Вийти</button>
+                <a class="auth-secondary" href="{% url 'home' %}">Залишитися</a>
             </div>
         </form>
     </div>

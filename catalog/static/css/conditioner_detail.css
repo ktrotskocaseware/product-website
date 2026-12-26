@@ -391,6 +391,7 @@
 .rating-stars {
   margin: 14px 0 20px;
   display: inline-flex;
+  position: relative;
   gap: 4px;
   height: 30px;
   color: transparent;
@@ -410,8 +411,22 @@
   color: #f6d600;
 }
 
+.rating-stars label:has(~ input[type="radio"]:checked) {
+  color: #f6d600;
+}
+
+.rating-stars input[type="radio"]:focus-visible + label {
+  outline: 2px solid #0d7fe1;
+  outline-offset: 2px;
+}
+
 .rating-stars input[type="radio"] {
-  display: none;
+  /* Hidden visually only, so the stars stay reachable from the keyboard. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
 }
 
 #text {
