@@ -25,11 +25,11 @@ copy .env.example .env
 ```powershell
 .\venv\Scripts\python.exe manage.py check
 .\venv\Scripts\python.exe manage.py makemigrations --check --dry-run
-.\venv\Scripts\python.exe manage.py test
+.\venv\Scripts\python.exe manage.py test --settings=ks_klimat_kh.test_settings
 .\venv\Scripts\python.exe manage.py collectstatic --noinput
 .\venv\Scripts\ruff.exe check .
 .\venv\Scripts\ruff.exe format --check .
-.\venv\Scripts\bandit.exe -r . -x migrations,venv,staticfiles,media
+.\venv\Scripts\bandit.exe -c pyproject.toml -r .
 .\venv\Scripts\pip-audit.exe -r requirements.txt
 git diff --check
 ```
@@ -49,6 +49,8 @@ Use safe temporary production values for `python manage.py check --deploy`.
 - Do not commit `.env`, real secrets, local databases, uploaded media, caches, or virtualenvs.
 - Production must not run with placeholder `SECRET_KEY`, empty `ALLOWED_HOSTS`, or local-memory rate limiting.
 - Mock Telegram, OAuth, email, Redis, storage, and other network boundaries in tests.
+- Templates must not contain inline scripts or `on...` attributes: the Content-Security-Policy blocks them.
+- Only `CatalogProductPrice.PUBLIC_TYPES` may reach customers; never show or export dealer prices.
 - Do not log tokens, passwords, OAuth secrets, Telegram bot tokens, or unnecessary personal-data payloads.
 - Preserve local SQLite development when practical; use PostgreSQL and Redis for production.
 

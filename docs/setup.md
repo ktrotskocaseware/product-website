@@ -54,15 +54,15 @@ Notes:
 - Supported admin commands in bot (only for admin chat ids):
   `/new`, `/in_progress`, `/done`, `/assign <home|service|catalog> <order_id> <@username>`
 - Supported lead intents in bot:
-  `хочу консультацію`, `підібрати модель`
+  `хочу консультацію`, `підібрати модель`; any other text also becomes a request for a manager
+- Commands with order data work only in a private chat with the bot.
 
-## Reminder jobs
-Run periodically (for example each 15 minutes via scheduler):
-
+## Background jobs
 ```bash
-python manage.py send_order_reminders --hours-unaccepted 2
+python manage.py process_notification_outbox --loop 5
+python manage.py run_scheduler
 ```
 
-This sends:
-- reminder to managers/admin about unaccepted orders
-- post-sale reminders after 6/12 months
+The first command delivers Telegram messages. The second one sends reminders
+about unaccepted orders and post-sale reminders after 6/12 months, updates
+exchange rates and deletes old personal data from finished notifications.

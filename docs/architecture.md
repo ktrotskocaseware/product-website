@@ -8,7 +8,7 @@
 - media/: uploaded images and assets
 
 ## Settings highlights
-- Django version in requirements.txt: 5.2.16
+- Django version: see requirements.txt
 - Installed apps: catalog, service, company_info, ks_klimat_kh
 - Templates: project-level templates in ks_klimat_kh/templates and app templates via APP_DIRS
 - Static files: Django app finders discover each app's `static/` directory; production assets are collected into `STATIC_ROOT`
@@ -19,9 +19,18 @@
 - Root URL conf: ks_klimat_kh/urls.py
 - Default route redirects to /service/home/
 
-## Split-service deployment
+## Production deployment
 
-`docker-compose.yml` provides a safe migration path from the modular monolith:
+`docker-compose.yml` runs the whole project as one Django image: `web`,
+`worker` and `scheduler` behind Caddy, with PostgreSQL and Redis. This is the
+recommended setup, see [production-deploy.md](production-deploy.md).
+
+## Optional split-service deployment
+
+`docker-compose.split.yml` divides the same code into separate services. It is
+not needed at the current size, and nothing else depends on it. Run it with
+`docker compose --env-file .env.microservices -f docker-compose.split.yml up -d --build`
+behind a proxy that terminates HTTPS:
 
 - `gateway` is the only public container. It routes public pages to `frontend`,
   `/admin/` to `backend`, and Telegram webhooks to `telegram_bot`.
@@ -35,7 +44,7 @@
   It also executes backend-issued notification commands and reports `sent` or
   `failed` status back to the backend; it never owns order state. It keeps a
   small durable SQLite delivery ledger (`TELEGRAM_LEDGER_PATH`, mounted on the
-  `telegram_ledger_data` volume) keyed by `notification_id` so a retried
+  `telegram_ledger_data` volume) keyed by the notification id and creation time so a retried
   command — issued with a fresh `lease_token` after the service-report
   callback to `backend` failed or timed out — never calls the Telegram API a
   second time for a notification it already delivered; it only retries the
@@ -43,7 +52,7 @@
 - `worker` independently sends outbox notifications, so Telegram API failures
   cannot interrupt checkout or customer pages.
 - `scheduler` runs `send_order_reminders` in a restart-safe, non-overlapping
-  loop (see README "Reminder scheduler").
+  loop.
 - PostgreSQL and Redis have no public ports.
 - `frontend` reads its configuration from a separate, smaller env file than
   `backend`/`worker`/`scheduler`/`telegram_bot`, so it never holds the
@@ -72,7 +81,7 @@ boundary is intentionally staged so the live checkout is not rewritten in one
 risky deployment.
 
 ## Data storage
-- SQLite database: db.sqlite3
+- SQLite database for local development (db.sqlite3), PostgreSQL in production
 - Media files stored under media/ (images, logos, catalog photos)
 - Service orders keep normalized line items with historical name/price snapshots
 - Telegram delivery uses a database outbox with expiring worker leases

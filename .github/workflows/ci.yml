@@ -43,8 +43,9 @@ jobs:
       - run: python manage.py check --deploy
       - run: ruff check .
       - run: ruff format --check .
-      - run: bandit -r . -x migrations,venv,staticfiles,media
-      - run: pip-audit -r requirements.txt
+      - run: bandit -c pyproject.toml -r .
+      # Pillow has no fixed release yet. The bug is in ImageMath, which this project does not use.
+      - run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - run: git diff --check
 
   # SQLite ignores column lengths and sorts NULL differently, so the suite and

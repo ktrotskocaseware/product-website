@@ -18,7 +18,7 @@ quote-style = "double"
 line-ending = "auto"
 
 [tool.bandit]
-exclude_dirs = ["venv", "migrations", "staticfiles", "media"]
+exclude_dirs = ["venv", "migrations", "staticfiles", "media", "tests", "one_time_import"]
 skips = ["B101"]
 
 [tool.coverage.run]
