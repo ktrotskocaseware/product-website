@@ -2,7 +2,9 @@ venv/
 db.sqlite3
 *.pyc
 .env
-.env.microservices
+.env.*
+!.env*.example
+backups/
 secrets/
 client_secret_*.json
 .tmp/
