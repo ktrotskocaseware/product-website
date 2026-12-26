@@ -102,6 +102,11 @@ class CatalogProduct(models.Model):
     power_btu = models.PositiveIntegerField(null=True, blank=True)
     energy_class = models.CharField(max_length=20, blank=True, default="")
     country = models.CharField(max_length=100, blank=True, default="")
+    # Denormalized primary_price_uah, so the catalog can sort by price in SQL.
+    # Maintained by catalog.pricing whenever a price or an exchange rate changes.
+    price_uah = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True, db_index=True, editable=False
+    )
     is_in_stock = models.BooleanField(default=True, db_index=True)
     warranty_months = models.PositiveSmallIntegerField(default=24, db_index=True)
     rating_avg = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True, db_index=True)
@@ -146,21 +151,30 @@ class CatalogProduct(models.Model):
 
     @cached_property
     def primary_offer(self):
-        prices = list(self.prices.all())
-        current_prices = [price for price in prices if price.is_current]
-        if not current_prices:
-            current_prices = prices
-
-        priority = {
-            (CatalogProductPrice.TYPE_RETAIL, CatalogProductPrice.CURRENCY_UAH): 0,
-            (CatalogProductPrice.TYPE_SET, CatalogProductPrice.CURRENCY_UAH): 1,
-            (CatalogProductPrice.TYPE_BLOCK, CatalogProductPrice.CURRENCY_UAH): 2,
-            (CatalogProductPrice.TYPE_RETAIL, CatalogProductPrice.CURRENCY_USD): 3,
-            (CatalogProductPrice.TYPE_SET, CatalogProductPrice.CURRENCY_USD): 4,
-            (CatalogProductPrice.TYPE_BLOCK, CatalogProductPrice.CURRENCY_USD): 5,
-        }
-        current_prices.sort(key=lambda price: priority.get((price.price_type, price.currency), 100))
-        return current_prices[0] if current_prices else None
+        """The current customer-facing price. Dealer, gross and wholesale prices
+        are internal: a product that has only those is shown as "price on
+        request" and must never fall back to one of them."""
+        currency_order = (
+            CatalogProductPrice.CURRENCY_UAH,
+            CatalogProductPrice.CURRENCY_USD,
+            CatalogProductPrice.CURRENCY_EUR,
+        )
+        offers = [
+            price
+            for price in self.prices.all()
+            if price.is_current
+            and price.amount > 0
+            and price.price_type in CatalogProductPrice.PUBLIC_TYPES
+            and price.currency in currency_order
+        ]
+        return min(
+            offers,
+            key=lambda price: (
+                currency_order.index(price.currency),
+                CatalogProductPrice.PUBLIC_TYPES.index(price.price_type),
+            ),
+            default=None,
+        )
 
     @property
     def primary_price(self):
@@ -213,6 +227,9 @@ class CatalogProductPrice(models.Model):
         (TYPE_DEALER, "Dealer"),
         (TYPE_GROSS, "Gross"),
     ]
+
+    # Customer-facing price types, in order of preference.
+    PUBLIC_TYPES = (TYPE_RETAIL, TYPE_SET, TYPE_BLOCK)
 
     CURRENCY_UAH = "UAH"
     CURRENCY_USD = "USD"
@@ -289,16 +306,23 @@ class ExchangeRate(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         self._clear_rate_cache()
+        self._refresh_product_prices()
 
     def delete(self, *args, **kwargs):
         super().delete(*args, **kwargs)
         self._clear_rate_cache()
+        self._refresh_product_prices()
 
     @staticmethod
     def _clear_rate_cache():
         from django.core.cache import cache
 
         cache.delete("catalog_exchange_rates")
+
+    def _refresh_product_prices(self):
+        from catalog.pricing import refresh_price_uah
+
+        refresh_price_uah(CatalogProduct.objects.filter(prices__currency=self.currency).distinct())
 
     @classmethod
     def get_rates(cls):
