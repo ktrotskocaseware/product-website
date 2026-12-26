@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Забагато запитів | KS KLIMAT KH</title>
+    <style>
+        body { margin: 0; padding: 15vh 20px; font-family: Arial, sans-serif; text-align: center; color: #1e293b; }
+        a { color: #0d7fe1; }
+    </style>
+</head>
+<body>
+    <h1>Забагато запитів</h1>
+    <p>Спробуйте ще раз через {{ retry_after }} с.</p>
+    {% if header_phone %}
+        <p>Або зателефонуйте нам: <a href="tel:{{ header_phone_href }}">{{ header_phone }}</a></p>
+    {% endif %}
+    <p><a href="/">На головну</a></p>
+</body>
+</html>

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.cache import cache
+from django.shortcuts import render
 
 
 @dataclass(frozen=True)
@@ -60,3 +61,9 @@ def check_rate_limit(request, action):
 
 def is_rate_limited(request, action):
     return check_rate_limit(request, action).limited
+
+
+def rate_limited_response(request, result):
+    response = render(request, "errors/429.html", {"retry_after": result.retry_after}, status=429)
+    response["Retry-After"] = str(result.retry_after)
+    return response

@@ -1,12 +1,11 @@
 from django.contrib import messages
 from django.db import transaction
-from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from catalog.models import Company
 from company_info.models import CompanyInfo
 from ks_klimat_kh.lead_messages import build_order_confirmation_message
-from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
+from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip, rate_limited_response
 from ks_klimat_kh.seo import absolute_url, local_business_schema
 from ks_klimat_kh.telegram_notify import notify_home_order, notify_service_order
 
@@ -22,9 +21,7 @@ def service(request):
     if request.method == "POST":
         limit = check_rate_limit(request, "service_order")
         if limit.limited:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(limit.retry_after)
-            return response
+            return rate_limited_response(request, limit)
         form = ServiceOrderForm(request.POST, services_queryset=services)
         if form.is_valid():
             with transaction.atomic():
@@ -77,9 +74,7 @@ def home(request):
     if request.method == "POST":
         limit = check_rate_limit(request, "home_order")
         if limit.limited:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(limit.retry_after)
-            return response
+            return rate_limited_response(request, limit)
         form = OrderForm(request.POST)
         if form.is_valid():
             with transaction.atomic():

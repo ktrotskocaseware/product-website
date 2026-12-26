@@ -2,7 +2,6 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, F, Q
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -10,7 +9,7 @@ from django.views.decorators.http import require_POST
 from company_info.models import CompanyInfo
 from ks_klimat_kh.lead_messages import build_order_confirmation_message
 from ks_klimat_kh.query_params import clean_text, parse_positive_int
-from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip
+from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip, rate_limited_response
 from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
@@ -245,9 +244,7 @@ def conditioner_detail(request, slug):
     if request.method == "POST":
         limit = check_rate_limit(request, "conditioner_order")
         if limit.limited:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(limit.retry_after)
-            return response
+            return rate_limited_response(request, limit)
         order_form = ConditionerOrderForm(request.POST, conditioner=conditioner)
         if order_form.is_valid():
             with transaction.atomic():
@@ -311,9 +308,7 @@ def add_review(request, conditioner_id):
             return redirect(f"{login_url}?next={request.path}")
         limit = check_rate_limit(request, "review")
         if limit.limited:
-            response = HttpResponse(status=429)
-            response["Retry-After"] = str(limit.retry_after)
-            return response
+            return rate_limited_response(request, limit)
         if Review.objects.filter(conditioner=conditioner, user=request.user).exists():
             messages.error(request, "Ви вже залишили відгук для цього товару.")
             return redirect("conditioner_detail", slug=conditioner.slug)
