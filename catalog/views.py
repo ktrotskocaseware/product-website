@@ -257,11 +257,11 @@ def conditioner_detail(request, slug):
                 order.conditioner = conditioner
                 order.source_page = request.path
                 order.client_ip = get_client_ip(request)
-                order.save()
-                notify_conditioner_order(order, absolute_url(request, request.get_full_path()))
                 order.price_amount = conditioner.primary_price
                 order.price_currency = conditioner.primary_currency
                 order.price_uah = conditioner.primary_price_uah
+                order.save()
+                notify_conditioner_order(order, absolute_url(request, request.get_full_path()))
             messages.success(request, build_order_confirmation_message(order.id), extra_tags="toast-order-accepted")
             return redirect("conditioner_detail", slug=conditioner.slug)
 
@@ -309,8 +309,9 @@ def add_review(request, conditioner_id):
     if request.method == "POST":
         if not request.user.is_authenticated:
             messages.info(request, "Спочатку увійдіть у профіль, щоб залишити відгук.")
-            login_url = reverse("account_login")
-            return redirect(f"{login_url}?next={request.path}")
+            # The review URL accepts only POST, so return to the product instead.
+            product_url = reverse("conditioner_detail", args=[conditioner.slug])
+            return redirect(f"{reverse('account_login')}?next={product_url}")
         limit = check_rate_limit(request, "review")
         if limit.limited:
             return rate_limited_response(request, limit)
