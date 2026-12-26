@@ -1,10 +1,12 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.functional import cached_property
+from django.utils.text import slugify
 
 from catalog import product_specs
 from ks_klimat_kh.order_status import (
@@ -118,8 +120,16 @@ class CatalogProduct(models.Model):
 
     brand = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="catalog_products")
     name = models.CharField(max_length=255)
-    model = models.CharField(max_length=255, db_index=True)
-    slug = models.SlugField(max_length=255, unique=True)
+    model = models.CharField(
+        "Модель", blank=True, help_text="Порожнє поле заповниться назвою.", max_length=255, db_index=True
+    )
+    slug = models.SlugField(
+        "Адреса сторінки",
+        blank=True,
+        help_text="Створюється автоматично. Зміна зламає старі посилання на товар.",
+        max_length=255,
+        unique=True,
+    )
     source_key = models.CharField(max_length=255, unique=True, db_index=True)
     category = models.CharField(max_length=120, default="catalog", db_index=True)
     subcategory = models.CharField(max_length=120, blank=True, default="", db_index=True)
@@ -166,6 +176,15 @@ class CatalogProduct(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        # Only the price-list import knows these values. Products added by hand get their own.
+        if self._state.adding:
+            unique = uuid4().hex
+            self.model = self.model or self.name
+            self.source_key = self.source_key or f"manual:{unique}"
+            self.slug = self.slug or "-".join(filter(None, (slugify(f"{self.brand} {self.name}")[:200], unique[:10])))
+        super().save(*args, **kwargs)
 
     @property
     def company(self):

@@ -328,7 +328,8 @@ class CatalogDataQualityAuditTests(TestCase):
         self.assertEqual(audit_product(product), [])
 
     def test_missing_name_slug_and_source_key_are_reported(self):
-        product = _complete_product(name="", slug="", source_key="")
+        product = _complete_product()
+        product.name = product.slug = product.source_key = ""
 
         codes = self._codes(product, "error")
         self.assertIn("missing_name", codes)
