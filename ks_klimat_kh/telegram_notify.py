@@ -1,7 +1,8 @@
 import json
 import logging
 from html import escape
-from urllib import error, request
+from http.client import HTTPException
+from urllib import request
 
 from django.conf import settings
 from django.db import IntegrityError
@@ -63,7 +64,7 @@ def send_message(text, chat_id=None, reply_markup=None):
         try:
             with request.urlopen(req, timeout=8) as response:  # nosec B310
                 response.read()
-        except (error.URLError, error.HTTPError, TimeoutError) as exc:
+        except (OSError, HTTPException) as exc:  # URLError, timeouts and dropped connections
             logger.warning("Failed to send telegram message to chat %s", target, exc_info=True)
             raise TelegramDeliveryError("Telegram API request failed.") from exc
     return {"sent": True, "chat_ids": target_chats}

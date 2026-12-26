@@ -4,8 +4,9 @@ import sqlite3
 import tempfile
 from datetime import datetime, timezone
 from http import HTTPStatus
+from http.client import HTTPException
 from secrets import compare_digest
-from urllib import error, request
+from urllib import request
 
 MAX_CHAT_IDS = 50
 MAX_TEXT_LENGTH = 4096
@@ -66,26 +67,30 @@ def _ledger_connect():
         os.makedirs(directory, exist_ok=True)
     conn = sqlite3.connect(path, timeout=10)
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS telegram_delivery ("
-        "notification_id INTEGER PRIMARY KEY, status TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS telegram_delivery_v2 ("
+        "delivery_key TEXT PRIMARY KEY, status TEXT NOT NULL, updated_at TEXT NOT NULL)"
     )
     return conn
 
 
-def _ledger_already_sent(conn, notification_id):
+def _delivery_key(command):
+    return str(command.get("delivery_key") or command["notification_id"])
+
+
+def _ledger_already_sent(conn, delivery_key):
     row = conn.execute(
-        "SELECT 1 FROM telegram_delivery WHERE notification_id = ? AND status = 'sent'",
-        (notification_id,),
+        "SELECT 1 FROM telegram_delivery_v2 WHERE delivery_key = ? AND status = 'sent'",
+        (delivery_key,),
     ).fetchone()
     return row is not None
 
 
-def _ledger_mark_sent(conn, notification_id):
+def _ledger_mark_sent(conn, delivery_key):
     now = datetime.now(timezone.utc).isoformat()
     with conn:
         conn.execute(
-            "INSERT OR IGNORE INTO telegram_delivery (notification_id, status, updated_at) VALUES (?, 'sent', ?)",
-            (notification_id, now),
+            "INSERT OR IGNORE INTO telegram_delivery_v2 (delivery_key, status, updated_at) VALUES (?, 'sent', ?)",
+            (delivery_key, now),
         )
 
 
@@ -147,7 +152,7 @@ def _handle_command(environ, start_response):
 
     ledger = _ledger_connect()
     try:
-        if not _ledger_already_sent(ledger, command["notification_id"]):
+        if not _ledger_already_sent(ledger, _delivery_key(command)):
             telegram_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
             try:
                 for chat_id in chat_ids:
@@ -160,19 +165,19 @@ def _handle_command(environ, start_response):
                     if command.get("reply_markup") is not None:
                         message["reply_markup"] = command["reply_markup"]
                     _post_json(telegram_url, message, {})
-            except (error.HTTPError, error.URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError):
+            except (OSError, HTTPException, UnicodeDecodeError, json.JSONDecodeError):
                 try:
                     _report_command(command, "failed", "Telegram API request failed.")
-                except (error.HTTPError, error.URLError, TimeoutError, ValueError):
+                except (OSError, HTTPException, ValueError):
                     return _response(start_response, HTTPStatus.BAD_GATEWAY, {"accepted": False})
                 return _response(start_response, HTTPStatus.ACCEPTED, {"accepted": True})
-            _ledger_mark_sent(ledger, command["notification_id"])
+            _ledger_mark_sent(ledger, _delivery_key(command))
     finally:
         ledger.close()
 
     try:
         _report_command(command, "sent")
-    except (error.HTTPError, error.URLError, TimeoutError, ValueError):
+    except (OSError, HTTPException, ValueError):
         return _response(start_response, HTTPStatus.BAD_GATEWAY, {"accepted": False})
     return _response(start_response, HTTPStatus.ACCEPTED, {"accepted": True})
 
@@ -210,7 +215,7 @@ def _handle_webhook(environ, start_response):
             {"X-Internal-Service-Token": service_token},
             timeout=5,
         )
-    except (error.HTTPError, error.URLError, TimeoutError):
+    except (OSError, HTTPException):
         return _response(start_response, HTTPStatus.BAD_GATEWAY, {"ok": False})
 
     start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(backend_body)))])

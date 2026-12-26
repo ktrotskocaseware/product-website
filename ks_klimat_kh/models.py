@@ -67,7 +67,7 @@ class NotificationOutbox(models.Model):
         attempt_count = self.attempt_count + 1
         delay = min(60 * (2 ** max(attempt_count - 1, 0)), 3600)
         now = timezone.now()
-        max_attempts = getattr(settings, "NOTIFICATION_OUTBOX_MAX_ATTEMPTS", 8)
+        max_attempts = getattr(settings, "NOTIFICATION_OUTBOX_MAX_ATTEMPTS", 24)
         permanently_failed = attempt_count >= max_attempts
         next_attempt_at = now if permanently_failed else now + timedelta(seconds=delay)
         last_error = str(message)[:1000]

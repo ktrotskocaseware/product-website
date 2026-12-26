@@ -1,6 +1,7 @@
 from django.apps import apps
 from django.contrib import admin
 from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 
 from ks_klimat_kh.models import NotificationOutbox, OrderStatusEvent, TelegramManager
@@ -29,12 +30,24 @@ class NotificationOutboxAdmin(admin.ModelAdmin):
         "sent_at",
     )
     ordering = ("-created_at",)
+    actions = ("retry_failed",)
 
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_retry_permission(self, request):
+        return request.user.has_perm("ks_klimat_kh.change_notificationoutbox")
+
+    @admin.action(description="Надіслати невдалі сповіщення ще раз", permissions=["retry"])
+    def retry_failed(self, request, queryset):
+        now = timezone.now()
+        updated = queryset.filter(status=NotificationOutbox.STATUS_FAILED).update(
+            status=NotificationOutbox.STATUS_PENDING, attempt_count=0, next_attempt_at=now, updated_at=now
+        )
+        self.message_user(request, f"Повернуто в чергу сповіщень: {updated}.")
 
 
 @admin.register(OrderStatusEvent)
