@@ -155,12 +155,12 @@ class TelegramBotFlowTests(TestCase):
                 self.assertEqual(rows, [old.pk, new.pk] if status == "new" else [new.pk, old.pk])
 
     def test_list_omissions_count_all_rows_and_preserve_whole_blocks(self):
-        orders = [Order.objects.create(name=f"Client {i}", phone="123", place="x" * 250) for i in range(25)]
+        orders = [Order.objects.create(name=f"Client {i}", phone="123", place="x" * 100) for i in range(40)]
         text, markup = _build_order_list_reply(*_list_by_status("new"))
         shown = len(markup["inline_keyboard"])
         self.assertLess(shown, len(orders))
         self.assertLessEqual(len(text), 4096)
-        self.assertIn(f"Показано {shown} із 25", text)
+        self.assertIn(f"Показано {shown} із 40", text)
         self.assertIn(_format_order_block("home", orders[shown - 1]), text)
         self.assertNotIn(f"Client {shown} |", text)
         orders[0].place = "&" * 2000
@@ -183,12 +183,13 @@ class TelegramBotFlowTests(TestCase):
         self.assertFalse(NotificationOutbox.objects.exists())
 
     def test_long_queue_of_one_type_does_not_hide_the_others(self):
-        for index in range(20):
-            Order.objects.create(name=f"Client {index}", phone="123", place="x" * 200)
+        for index in range(40):
+            Order.objects.create(name=f"Client {index}", phone="123", place="x" * 100)
         BotLead.objects.create(telegram_user_id=22, full_name="Лід", intent=BotLead.INTENT_CONSULT)
-        text, _ = _build_order_list_reply(*_list_by_status("new"))
+        text, markup = _build_order_list_reply(*_list_by_status("new"))
+        self.assertLess(len(markup["inline_keyboard"]), 41)
         self.assertIn("Лід", text)
-        self.assertIn("із 21", text)
+        self.assertIn("із 41", text)
 
     def test_take_button_only_for_new_orders(self):
         for status in ("new", "in_progress", "done"):

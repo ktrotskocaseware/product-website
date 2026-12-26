@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from catalog.models import CatalogProduct, CatalogProductPrice, Color, Company
+from catalog.models import CatalogProduct, CatalogProductPrice, Color, Company, ConditionerOrder
 
 ORDER_ACCEPTED_TITLE = "Заявку прийнято!"
 ORDER_ACCEPTED_TEXT = "Заявку №1 отримано."
@@ -84,6 +84,6 @@ class ToastMessageIntegrationTests(TestCase):
         self.assertContains(response, 'class="toast-region"')
         self.assertContains(response, "site-toast-success")
         self.assertContains(response, ORDER_ACCEPTED_TITLE)
-        self.assertContains(response, ORDER_ACCEPTED_TEXT)
+        self.assertContains(response, f"Заявку №{ConditionerOrder.objects.get().pk} отримано.")
         self.assertNotContains(response, 'class="messages"')
         self.assertNotContains(response, 'class="message success"')
