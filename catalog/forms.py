@@ -15,7 +15,7 @@ class ReviewForm(forms.ModelForm):
         if rating is None:
             return rating
         if rating < 1 or rating > 5:
-            raise forms.ValidationError("Invalid rating.")
+            raise forms.ValidationError("Оцінка має бути від 1 до 5.")
         return rating
 
     def clean_text(self):
@@ -39,7 +39,7 @@ class ConditionerOrderForm(forms.ModelForm):
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
         if len(name) < 2:
-            raise forms.ValidationError("Invalid name.")
+            raise forms.ValidationError("Вкажіть ім'я, щонайменше 2 символи.")
         return name
 
     def clean_phone(self):
@@ -49,13 +49,13 @@ class ConditionerOrderForm(forms.ModelForm):
     def clean_address(self):
         address = (self.cleaned_data.get("address") or "").strip()
         if len(address) < 5:
-            raise forms.ValidationError("Invalid address.")
+            raise forms.ValidationError("Вкажіть адресу, щонайменше 5 символів.")
         return address
 
     def clean_color(self):
         color = self.cleaned_data.get("color")
         if self.conditioner and color and not self.conditioner.colors.filter(id=color.id).exists():
-            raise forms.ValidationError("Invalid color.")
+            raise forms.ValidationError("Оберіть колір зі списку.")
         if self.conditioner and self.conditioner.colors.exists() and color is None:
-            raise forms.ValidationError("Invalid color.")
+            raise forms.ValidationError("Оберіть колір зі списку.")
         return color

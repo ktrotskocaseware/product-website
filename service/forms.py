@@ -7,7 +7,7 @@ from .models import AirConditioningService
 
 class OrderForm(forms.Form):
     name = forms.CharField(min_length=2, max_length=100)
-    phone = forms.CharField(min_length=7, max_length=20)
+    phone = forms.CharField(max_length=32)
     option = forms.CharField(min_length=2, max_length=100)
 
     def clean_phone(self):
@@ -17,7 +17,7 @@ class OrderForm(forms.Form):
 
 class ServiceOrderForm(forms.Form):
     name = forms.CharField(min_length=2, max_length=100)
-    phone = forms.CharField(min_length=7, max_length=20)
+    phone = forms.CharField(max_length=32)
     address = forms.CharField(min_length=5, max_length=100)
     services = forms.ModelMultipleChoiceField(
         queryset=AirConditioningService.objects.none(),
