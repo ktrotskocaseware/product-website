@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from catalog.models import CatalogProduct, ConditionerOrder
 from ks_klimat_kh.models import TelegramUpdate, get_telegram_manager_chat_ids
-from ks_klimat_kh.money import format_uah
+from ks_klimat_kh.money import format_price
 from ks_klimat_kh.order_status import ORDER_STATUS_DONE, ORDER_STATUS_IN_PROGRESS, ORDER_STATUS_NEW, transition_order
 from ks_klimat_kh.telegram_notify import enqueue_telegram_notification
 from service.models import BotLead, Order, ServiceOrder
@@ -247,18 +247,6 @@ def _site_url(path):
     return f"{getattr(settings, 'SITE_URL', '').rstrip('/')}{path}"
 
 
-def _format_price(product):
-    if product.primary_price_uah is not None:
-        prefix = "≈ " if product.primary_price_is_foreign else ""
-        text = f"{prefix}{format_uah(product.primary_price_uah)}"
-        if product.primary_price_is_foreign:
-            text += f" ({product.primary_price} {product.primary_currency})"
-        return text
-    if product.primary_price is not None:
-        return f"{product.primary_price} {product.primary_currency}".strip()
-    return "Ціну уточнюйте"
-
-
 def _enqueue_catalog_link(chat_id, update_id, *, page_path, text):
     url = _site_url(page_path)
     markup = {"inline_keyboard": [[{"text": "Відкрити на сайті", "url": url}]]}
@@ -296,7 +284,7 @@ def _enqueue_area_selection(chat_id, update_id, label, min_area, max_area):
         area = f"до {product.recommended_area_m2} м²" if product.recommended_area_m2 else "площа не вказана"
         lines.append(
             f'• <a href="{escape(product_url, quote=True)}">{escape(product.name)}</a> '
-            f"— {_format_price(product)}, {area}"
+            f"— {format_price(product)}, {area}"
         )
     markup = {"inline_keyboard": [[{"text": "Усі моделі за параметрами", "url": _site_url(catalog_path)}]]}
     _enqueue_reply(chat_id, update_id, "\n".join(lines), reply_markup=markup)
