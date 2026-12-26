@@ -8,6 +8,8 @@ import sys
 def main():
     """Run administrative tasks."""
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "ks_klimat_kh.settings")
+    # Development default for commands typed by hand. Servers must set DJANGO_ENV.
+    os.environ.setdefault("DJANGO_ENV", "local")
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

@@ -8,7 +8,9 @@ from django.core.exceptions import ImproperlyConfigured
 # Django 5.2 settings for the KS KLIMAT KH project.
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOCAL_ENVIRONMENTS = {"local", "development", "dev", "test"}
-DJANGO_ENV = os.getenv("DJANGO_ENV", "local").lower()
+# manage.py selects "local" by itself. A web server started without DJANGO_ENV
+# gets the strict production checks instead of DEBUG and a known SECRET_KEY.
+DJANGO_ENV = os.getenv("DJANGO_ENV", "production").lower()
 SERVICE_ROLE = os.getenv("SERVICE_ROLE", "monolith").lower()
 MICROSERVICES_ENABLED = os.getenv("MICROSERVICES_ENABLED", "False").lower() in ("1", "true", "yes", "on")
 
@@ -67,7 +69,9 @@ ALLOWED_HOSTS = env_list(
         "127.0.0.1",
         "localhost",
         "192.168.1.14",
-    ],
+    ]
+    if DEBUG
+    else [],
 )
 if not DEBUG and (not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
     raise ImproperlyConfigured("ALLOWED_HOSTS must be explicitly set and non-empty in production.")
@@ -147,10 +151,6 @@ PERMISSIONS_POLICY = (
     "magnetometer=(), microphone=(), payment=(), usb=()"
 )
 
-ROOT_URLCONF = {
-    "frontend": "ks_klimat_kh.frontend_urls",
-    "backend": "ks_klimat_kh.backend_urls",
-}.get(SERVICE_ROLE, "ks_klimat_kh.urls")
 # Everything is served from this site: no CDN, no inline scripts. Product colour
 # swatches use inline style attributes. Google is the only external form target.
 CONTENT_SECURITY_POLICY = "; ".join(
@@ -166,6 +166,10 @@ CONTENT_SECURITY_POLICY = "; ".join(
     ]
 )
 
+ROOT_URLCONF = {
+    "frontend": "ks_klimat_kh.frontend_urls",
+    "backend": "ks_klimat_kh.backend_urls",
+}.get(SERVICE_ROLE, "ks_klimat_kh.urls")
 
 TEMPLATES = [
     {
@@ -189,7 +193,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "ks_klimat_kh.wsgi.application"
 
 
-DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.sqlite3")
+DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.sqlite3") if DEBUG else require_env("DB_ENGINE")
 if DB_ENGINE == "django.db.backends.sqlite3":
     DB_NAME = os.getenv("DB_NAME", str(BASE_DIR / "db.sqlite3"))
 else:
@@ -250,13 +254,23 @@ WHITENOISE_MANIFEST_STRICT = env_bool("WHITENOISE_MANIFEST_STRICT", "False" if D
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 MEDIA_URL = "/media/"
 
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+CONSOLE_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+SMTP_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", CONSOLE_EMAIL_BACKEND if DEBUG else SMTP_EMAIL_BACKEND)
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", "True")
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@localhost")
+if not DEBUG:
+    # Otherwise password-reset links would be written to the server log.
+    if EMAIL_BACKEND == CONSOLE_EMAIL_BACKEND:
+        raise ImproperlyConfigured("The console email backend cannot be used in production.")
+    if EMAIL_BACKEND == SMTP_EMAIL_BACKEND:
+        require_env("EMAIL_HOST")
+        require_env("DEFAULT_FROM_EMAIL")
 
 SITE_NAME = os.getenv("SITE_NAME", "KS KLIMAT KH")
 SITE_URL = os.getenv("SITE_URL", "")
@@ -277,7 +291,8 @@ AUTHENTICATION_BACKENDS = [
 ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
-ACCOUNT_EMAIL_VERIFICATION = "optional"
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_ADAPTER = "ks_klimat_kh.account_adapter.AccountAdapter"
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
 
@@ -314,6 +329,7 @@ RATE_LIMITS = {
     "conditioner_order": {"limit": 5, "window": 60},
     "service_order": {"limit": 5, "window": 60},
     "home_order": {"limit": 5, "window": 60},
+    "admin_login": {"limit": 10, "window": 600},
 }
 RATE_LIMITING_ENABLED = env_bool("RATE_LIMITING_ENABLED", "True")
 if not DEBUG and RATE_LIMITING_ENABLED and not REDIS_URL:
@@ -324,6 +340,10 @@ HEADER_PHONE = os.getenv("HEADER_PHONE", "")
 
 USE_X_FORWARDED_FOR = env_bool("USE_X_FORWARDED_FOR", "False")
 TRUST_PROXY_HEADERS = env_bool("TRUST_PROXY_HEADERS", "False")
+# How many of our own reverse proxies append to X-Forwarded-For.
+TRUSTED_PROXY_COUNT = env_int("TRUSTED_PROXY_COUNT", 1)
+if TRUSTED_PROXY_COUNT < 1:
+    raise ImproperlyConfigured("TRUSTED_PROXY_COUNT must be greater than zero.")
 TELEGRAM_NOTIFICATIONS_ENABLED = env_bool("TELEGRAM_NOTIFICATIONS_ENABLED", "False")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_ADMIN_CHAT_IDS = env_list("TELEGRAM_ADMIN_CHAT_IDS", [])

@@ -1,10 +1,22 @@
 from django.conf import settings
+from django.contrib import admin
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+
+from ks_klimat_kh.rate_limit import check_rate_limit, rate_limited_response
 
 
 def healthz(request):
     return JsonResponse({"ok": True, "checks": {"web": "ok"}})
+
+
+def admin_login(request):
+    """The stock admin login has no brute-force protection of its own."""
+    if request.method == "POST":
+        limit = check_rate_limit(request, "admin_login")
+        if limit.limited:
+            return rate_limited_response(request, limit)
+    return admin.site.login(request)
 
 
 def robots_txt(request):

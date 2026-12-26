@@ -10,7 +10,7 @@ from ks_klimat_kh.public_api import product_detail as api_product_detail
 from ks_klimat_kh.public_api import product_list as api_product_list
 from ks_klimat_kh.sitemaps import CatalogProductSitemap, StaticViewSitemap
 from ks_klimat_kh.telegram_bot import manager_take_order, telegram_webhook
-from ks_klimat_kh.views import healthz, robots_txt
+from ks_klimat_kh.views import admin_login, healthz, robots_txt
 
 sitemaps = {
     "static": StaticViewSitemap,
@@ -24,6 +24,7 @@ urlpatterns = [
         manager_take_order,
         name="manager_take_order",
     ),
+    path("admin/login/", admin_login),
     path("admin/", admin.site.urls),
     path("", RedirectView.as_view(url="/service/home/")),
     path("robots.txt", robots_txt, name="robots_txt"),

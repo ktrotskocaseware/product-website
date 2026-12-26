@@ -5,7 +5,7 @@ from ks_klimat_kh.internal_api import internal_telegram_report, internal_telegra
 from ks_klimat_kh.public_api import product_detail as api_product_detail
 from ks_klimat_kh.public_api import product_list as api_product_list
 from ks_klimat_kh.telegram_bot import manager_take_order
-from ks_klimat_kh.views import healthz
+from ks_klimat_kh.views import admin_login, healthz
 
 urlpatterns = [
     path(
@@ -13,6 +13,7 @@ urlpatterns = [
         manager_take_order,
         name="manager_take_order",
     ),
+    path("admin/login/", admin_login),
     path("admin/", admin.site.urls),
     path("healthz/", healthz, name="healthz"),
     path("api/v1/products/", api_product_list, name="api_product_list"),

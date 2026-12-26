@@ -1,6 +1,7 @@
 import math
 import time
 from dataclasses import dataclass
+from ipaddress import ip_address
 
 from django.conf import settings
 from django.core.cache import cache
@@ -14,18 +15,27 @@ class RateLimitResult:
 
 
 def get_client_ip(request):
-    use_forwarded = getattr(settings, "USE_X_FORWARDED_FOR", False) and getattr(settings, "TRUST_PROXY_HEADERS", False)
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if use_forwarded and forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "unknown")
+    """Return the client's IP address, or None when it is not known.
+
+    Each proxy appends the address it received the request from, so only the
+    rightmost TRUSTED_PROXY_COUNT entries of X-Forwarded-For are ours. Anything
+    further left was sent by the client and can be forged."""
+    candidate = request.META.get("REMOTE_ADDR", "")
+    if settings.USE_X_FORWARDED_FOR and settings.TRUST_PROXY_HEADERS:
+        forwarded = [item.strip() for item in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")]
+        if len(forwarded) >= settings.TRUSTED_PROXY_COUNT:
+            candidate = forwarded[-settings.TRUSTED_PROXY_COUNT] or candidate
+    try:
+        return str(ip_address(candidate))
+    except ValueError:
+        return None
 
 
 def _rate_key(request, action):
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         return f"rl:{action}:user:{user.pk}"
-    return f"rl:{action}:ip:{get_client_ip(request)}"
+    return f"rl:{action}:ip:{get_client_ip(request) or 'unknown'}"
 
 
 def check_rate_limit(request, action):
