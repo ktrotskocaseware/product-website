@@ -1,12 +1,15 @@
 import json
 from html import escape
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.contrib import admin, messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
@@ -17,6 +20,12 @@ from ks_klimat_kh.models import TelegramUpdate, get_telegram_manager_chat_ids
 from ks_klimat_kh.order_status import ORDER_STATUS_DONE, ORDER_STATUS_IN_PROGRESS, ORDER_STATUS_NEW, transition_order
 from ks_klimat_kh.telegram_notify import enqueue_telegram_notification
 from service.models import BotLead, Order, ServiceOrder
+
+KYIV_TIMEZONE = ZoneInfo("Europe/Kyiv")
+MAX_MESSAGE_LENGTH = 4096
+MAX_LISTED_PER_TYPE = 5
+MAX_SHOWN_TEXT = 500
+MAX_LEAD_MESSAGE_LENGTH = 2000
 
 ORDER_MODEL_MAP = {
     "home": Order,
@@ -49,8 +58,8 @@ CUSTOMER_MENU_MARKUP = {
 
 AREA_PICKER_MARKUP = {
     "keyboard": [
-        [{"text": "До 25 м²"}, {"text": "До 35 м²"}],
-        [{"text": "До 50 м²"}, {"text": "Понад 50 м²"}],
+        [{"text": "До 25 м²"}, {"text": "26-35 м²"}],
+        [{"text": "36-50 м²"}, {"text": "Понад 50 м²"}],
         [{"text": "До головного меню"}],
     ],
     "resize_keyboard": True,
@@ -62,10 +71,15 @@ SERVICE_LABEL = "Послуги"
 PICK_MODEL_LABEL = "Підібрати модель"
 MAIN_MENU_LABEL = "До головного меню"
 AREA_OPTIONS = {
-    "До 25 м²": (25, "до 25 м²"),
-    "До 35 м²": (35, "до 35 м²"),
-    "До 50 м²": (50, "до 50 м²"),
-    "Понад 50 м²": (None, "понад 50 м²"),
+    "До 25 м²": (None, 25, "до 25 м²"),
+    "26-35 м²": (26, 35, "26-35 м²"),
+    "36-50 м²": (36, 50, "36-50 м²"),
+    "Понад 50 м²": (51, None, "понад 50 м²"),
+}
+
+CONTACT_MARKUP = {
+    "keyboard": [[{"text": "Поділитися номером", "request_contact": True}], [{"text": MAIN_MENU_LABEL}]],
+    "resize_keyboard": True,
 }
 
 MANAGER_MENU_MARKUP = {
@@ -131,36 +145,75 @@ def _format_order_block(prefix, order):
     lines = [
         f"<b>{escape(label)} №{order.id}</b> — {escape(order.get_status_display())}",
         f"Клієнт: {escape(order.name)} | {escape(order.phone)}",
-        f"Товар/послуга: {escape(_order_subject(prefix, order))}",
+        f"Товар/послуга: {escape(_shorten(_order_subject(prefix, order)))}",
     ]
     address = getattr(order, "address", "")
     if address:
         lines.append(f"Адреса: {escape(address)}")
-    lines.append(f"Створено: {escape(order.created_at.strftime('%d.%m.%Y %H:%M'))} ({_age_text(order)} тому)")
+    lines.append(
+        f"Створено: {escape(timezone.localtime(order.created_at, KYIV_TIMEZONE).strftime('%d.%m.%Y %H:%M'))} "
+        f"({_age_text(order)} тому)"
+    )
     return "\n".join(lines)
 
 
 def _list_by_status(status):
+    """Return (rows, total): a few rows of every type, so that a long queue of
+    one type cannot push the others out of the message."""
     rows = []
-    for prefix, model in ORDER_MODEL_MAP.items():
-        rows.extend((prefix, obj) for obj in model.objects.filter(status=status).order_by("-created_at")[:5])
-    return rows
+    total = 0
+    ordering = ("created_at", "pk") if status == ORDER_STATUS_NEW else ("-created_at", "-pk")
+    sources = [(prefix, model.objects.filter(status=status)) for prefix, model in ORDER_MODEL_MAP.items()]
+    if status == ORDER_STATUS_NEW:
+        sources.append(("lead", BotLead.objects.filter(status=BotLead.STATUS_NEW)))
+    for prefix, queryset in sources:
+        total += queryset.count()
+        rows.extend((prefix, obj) for obj in queryset.order_by(*ordering)[:MAX_LISTED_PER_TYPE])
+    return rows, total
 
 
-def _build_order_list_reply(rows):
-    """Build the manager-facing list text and one inline_keyboard row of
-    "Відкрити в адмінці" / "Взяти в роботу" buttons per order."""
+def _shorten(text, limit=MAX_SHOWN_TEXT):
+    """Keep the end, where the latest addition is. Applied before escaping,
+    which can make the text up to six times longer."""
+    text = text or "-"
+    return text if len(text) <= limit else f"…{text[-limit:]}"
+
+
+def _lead_admin_url(lead):
+    return _site_url(reverse("admin:service_botlead_change", args=[lead.id]))
+
+
+def _format_lead_block(lead, title="Консультація"):
+    return (
+        f"<b>{title} №{lead.id}</b>\n"
+        f"Клієнт: {escape(lead.full_name or 'Не вказано')}\n"
+        f"Telegram: {escape('@' + lead.telegram_username if lead.telegram_username else 'не вказано')} "
+        f"/ ID {lead.telegram_user_id}\n"
+        f"Телефон: {escape(lead.phone or 'не вказано')}\n"
+        f"Запит: {escape(_shorten(lead.message))}\n"
+        f"Створено: {timezone.localtime(lead.created_at, KYIV_TIMEZONE).strftime('%d.%m.%Y %H:%M')}"
+    )
+
+
+def _build_order_list_reply(rows, total):
+    """Keep whole blocks and reserve room for the omission count."""
     blocks = []
     keyboard_rows = []
-    for prefix, order in rows[:15]:
-        blocks.append(_format_order_block(prefix, order))
-        keyboard_rows.append(
-            [
-                {"text": f"№{order.id} Відкрити в адмінці", "url": _order_admin_url(prefix, order)},
-                {"text": f"№{order.id} Взяти в роботу", "url": _order_take_url(prefix, order)},
-            ]
-        )
+    for prefix, order in rows:
+        block = _format_lead_block(order) if prefix == "lead" else _format_order_block(prefix, order)
+        candidate = "\n\n".join([*blocks, block])
+        suffix = f"\n\nПоказано {len(blocks) + 1} із {total}"
+        if len(candidate + suffix) > MAX_MESSAGE_LENGTH:
+            break
+        blocks.append(block)
+        url = _lead_admin_url(order) if prefix == "lead" else _order_admin_url(prefix, order)
+        buttons = [{"text": f"№{order.id} Відкрити в адмінці", "url": url}]
+        if prefix != "lead" and order.status == ORDER_STATUS_NEW:
+            buttons.append({"text": f"№{order.id} Взяти в роботу", "url": _order_take_url(prefix, order)})
+        keyboard_rows.append(buttons)
     text = "\n\n".join(blocks)
+    if len(blocks) < total:
+        text += f"\n\nПоказано {len(blocks)} із {total}"
     return text, {"inline_keyboard": keyboard_rows}
 
 
@@ -211,33 +264,38 @@ def _enqueue_catalog_link(chat_id, update_id, *, page_path, text):
     return _enqueue_reply(chat_id, update_id, f"{text}\n{escape(url)}", reply_markup=markup)
 
 
-def _enqueue_area_selection(chat_id, update_id, label, max_area):
+def _enqueue_area_selection(chat_id, update_id, label, min_area, max_area):
     products = (
         CatalogProduct.objects.public().filter(is_in_stock=True).select_related("brand").prefetch_related("prices")
     )
-    if max_area is None:
-        products = products.filter(recommended_area_m2__gt=50)
-        catalog_path = f"{reverse('catalog')}?area_min=51&stock=in_stock"
-    else:
+    catalog_path = reverse("catalog", urlconf="ks_klimat_kh.urls") + "?"
+    if min_area is not None:
+        products = products.filter(recommended_area_m2__gte=min_area)
+        catalog_path += f"area_min={min_area}&"
+    if max_area is not None:
         products = products.filter(recommended_area_m2__lte=max_area)
-        catalog_path = f"{reverse('catalog')}?area_max={max_area}&stock=in_stock"
-
-    products = list(products.order_by("recommended_area_m2", "name")[:5])
+        catalog_path += f"area_max={max_area}&"
+    catalog_path += "stock=in_stock"
+    ordering = "recommended_area_m2" if max_area is None else "-recommended_area_m2"
+    products = list(products.order_by(ordering, "name")[:5])
     if not products:
         _enqueue_catalog_link(
             chat_id,
             update_id,
-            page_path=reverse("catalog"),
+            page_path=reverse("catalog", urlconf="ks_klimat_kh.urls"),
             text=f"На жаль, зараз немає моделей {escape(label)} в наявності. Перегляньте повний каталог:",
         )
         return
 
     lines = [f"<b>Добірка для приміщення {escape(label)}</b>", ""]
     for product in products:
-        product_url = _site_url(reverse("conditioner_detail", kwargs={"slug": product.slug}))
+        product_url = _site_url(
+            reverse("conditioner_detail", kwargs={"slug": product.slug}, urlconf="ks_klimat_kh.urls")
+        )
         area = f"до {product.recommended_area_m2} м²" if product.recommended_area_m2 else "площа не вказана"
         lines.append(
-            f'• <a href="{escape(product_url, quote=True)}">{escape(product.name)}</a> — {_format_price(product)}, {area}'
+            f'• <a href="{escape(product_url, quote=True)}">{escape(product.name)}</a> '
+            f"— {_format_price(product)}, {area}"
         )
     markup = {"inline_keyboard": [[{"text": "Усі моделі за параметрами", "url": _site_url(catalog_path)}]]}
     _enqueue_reply(chat_id, update_id, "\n".join(lines), reply_markup=markup)
@@ -278,35 +336,105 @@ def _handle_assign(chat_id, update_id, arguments):
     )
 
 
-def _notify_managers_of_new_lead(lead):
-    """Enqueue a manager-facing lead alert through the outbox; Telegram HTTP
-    delivery happens only via the worker, never synchronously from the
-    webhook request."""
-    username_part = f"@{lead.telegram_username}" if lead.telegram_username else "не вказано"
-    full_name = lead.full_name or "Не вказано"
-    message_text = lead.message or "-"
-    admin_url = _site_url(reverse("admin:service_botlead_change", args=[lead.id]))
-    text = (
-        f"🆕 <b>Нова консультація №{lead.id}</b>\n"
-        f"Клієнт: {escape(full_name)}\n"
-        f"Telegram: {escape(username_part)} / ID {lead.telegram_user_id}\n"
-        f"Запит: {escape(message_text)}\n"
-        f"Створено: {escape(lead.created_at.strftime('%d.%m.%Y %H:%M'))}\n\n"
-        f'Відкрити в адмінці: <a href="{escape(admin_url, quote=True)}">{escape(admin_url)}</a>'
-    )
-    return enqueue_telegram_notification("bot_lead_created", f"bot-lead-created:{lead.id}", text)
+def _notify_managers_of_new_lead(lead, update_id=None):
+    title = "🆕 Нова консультація" if update_id is None else "Доповнення консультації"
+    admin_url = _lead_admin_url(lead)
+    text = f'{_format_lead_block(lead, title)}\n\n<a href="{escape(admin_url, quote=True)}">Відкрити в адмінці</a>'
+    event = "bot_lead_created" if update_id is None else "bot_lead_updated"
+    key = f"bot-lead-created:{lead.id}" if update_id is None else f"bot-lead-updated:{lead.id}:{update_id}"
+    return enqueue_telegram_notification(event, key, text)
 
 
-def _create_bot_lead(user_id, username, full_name, intent, text):
-    lead = BotLead.objects.create(
-        telegram_user_id=user_id,
-        telegram_username=username or "",
-        full_name=full_name or "",
-        intent=intent,
-        message=text,
-    )
-    _notify_managers_of_new_lead(lead)
+def _save_bot_lead(user_id, username, full_name, text, update_id, *, consultation=False, phone=None):
+    lead = BotLead.objects.select_for_update().filter(telegram_user_id=user_id, status=BotLead.STATUS_NEW).first()
+    created = lead is None
+    if created:
+        lead = BotLead(telegram_user_id=user_id, intent=BotLead.INTENT_CONSULT)
+    lead.telegram_username = username or ""
+    lead.full_name = full_name or ""
+    if text and (created or not consultation):
+        lead.message = "\n".join(filter(None, [lead.message, text]))[-MAX_LEAD_MESSAGE_LENGTH:]
+    if phone is not None:
+        lead.phone = phone[:32]
+    lead.save()
+    if created or not consultation or phone is not None:
+        _notify_managers_of_new_lead(lead, None if created else update_id)
     return lead
+
+
+def _handle_contact(chat_id, update_id, sender, contact, full_name):
+    if contact.get("user_id") != sender["id"]:
+        _enqueue_reply(chat_id, update_id, "Будь ласка, поділіться власним номером.", reply_markup=CONTACT_MARKUP)
+        return
+    _save_bot_lead(
+        sender["id"], sender.get("username", ""), full_name, "", update_id, phone=contact.get("phone_number", "")
+    )
+    _enqueue_reply(chat_id, update_id, "Дякуємо! Ваш номер збережено.", reply_markup=CUSTOMER_MENU_MARKUP)
+
+
+def _enqueue_order_list(chat_id, update_id, status):
+    rows, total = _list_by_status(status)
+    if not rows:
+        _enqueue_reply(
+            chat_id,
+            update_id,
+            "Заявок за цим статусом немає. Оберіть іншу дію в меню нижче.",
+            reply_markup=MANAGER_MENU_MARKUP,
+        )
+        return
+    text, markup = _build_order_list_reply(rows, total)
+    _enqueue_reply(chat_id, update_id, text, reply_markup=markup)
+
+
+def _handle_manager_message(chat, update_id, text, command, arguments):
+    chat_id = chat["id"]
+    statuses = {"new": ORDER_STATUS_NEW, "in_progress": ORDER_STATUS_IN_PROGRESS, "done": ORDER_STATUS_DONE}
+    status = MANAGER_STATUS_LABELS.get(text) or statuses.get(command)
+    if (status or command == "assign") and chat.get("type", "private") != "private":
+        _enqueue_reply(chat_id, update_id, "Ця дія доступна лише в приватному чаті.")
+    elif status:
+        _enqueue_order_list(chat_id, update_id, status)
+    elif command == "assign":
+        _handle_assign(chat_id, update_id, arguments)
+    elif text.startswith("/"):
+        _enqueue_reply(chat_id, update_id, "Доступні команди: /new, /in_progress, /done, /assign.")
+    else:
+        _enqueue_reply(chat_id, update_id, "Оберіть дію з робочого меню.", reply_markup=MANAGER_MENU_MARKUP)
+
+
+def _handle_customer_message(chat_id, update_id, sender, full_name, text):
+    if text.lower() == "хочу консультацію":
+        lead = _save_bot_lead(sender["id"], sender.get("username", ""), full_name, text, update_id, consultation=True)
+        _enqueue_reply(
+            chat_id, update_id, f"Дякуємо! Лід #{lead.id} на консультацію прийнято.", reply_markup=CONTACT_MARKUP
+        )
+    elif text == PICK_MODEL_LABEL:
+        _enqueue_reply(
+            chat_id,
+            update_id,
+            "Оберіть площу приміщення — покажу актуальні моделі в наявності.",
+            reply_markup=AREA_PICKER_MARKUP,
+        )
+    elif text in AREA_OPTIONS:
+        min_area, max_area, label = AREA_OPTIONS[text]
+        _enqueue_area_selection(chat_id, update_id, label, min_area, max_area)
+    elif text in {CATALOG_LABEL, SERVICE_LABEL}:
+        is_catalog = text == CATALOG_LABEL
+        _enqueue_catalog_link(
+            chat_id,
+            update_id,
+            page_path=reverse("catalog" if is_catalog else "service", urlconf="ks_klimat_kh.urls"),
+            text="Актуальний каталог кондиціонерів:"
+            if is_catalog
+            else "Монтаж, чистка, діагностика та ремонт кондиціонерів:",
+        )
+    elif text == MAIN_MENU_LABEL or text in MANAGER_STATUS_LABELS or text == "Поділитися номером":
+        _enqueue_customer_menu(chat_id, update_id)
+    elif text.startswith("/"):
+        _enqueue_reply(chat_id, update_id, "Команди доступні лише адміну.")
+    else:
+        _save_bot_lead(sender["id"], sender.get("username", ""), full_name, text, update_id)
+        _enqueue_reply(chat_id, update_id, "Дякуємо! Ваш запит передано менеджеру.", reply_markup=CONTACT_MARKUP)
 
 
 def process_telegram_update(payload):
@@ -318,124 +446,41 @@ def process_telegram_update(payload):
         _, created = TelegramUpdate.objects.get_or_create(update_id=update_id)
         if not created:
             return
-
         message = payload.get("message") or {}
         chat = message.get("chat") or {}
         sender = message.get("from") or {}
-
         chat_id = chat.get("id")
         user_id = sender.get("id")
-        text = (message.get("text") or "").strip()
-        username = sender.get("username", "")
-        full_name = " ".join(
-            part for part in [sender.get("first_name", ""), sender.get("last_name", "")] if part
-        ).strip()
-
-        if not chat_id or not user_id or not text:
+        text = (message.get("text") or message.get("caption") or "").strip()
+        if not chat_id or not user_id:
             return
-
+        full_name = " ".join(filter(None, [sender.get("first_name", ""), sender.get("last_name", "")])).strip()
         is_manager = _is_admin(user_id)
+        if not is_manager and chat.get("type", "private") != "private" and not text.startswith("/"):
+            return  # Ordinary group conversation is not a request to the shop.
+        if message.get("contact") and not is_manager:
+            _handle_contact(chat_id, update_id, sender, message["contact"], full_name)
+            return
+        if not text:
+            if not is_manager:  # A voice message, photo or sticker without words.
+                _enqueue_reply(
+                    chat_id,
+                    update_id,
+                    "Напишіть, будь ласка, ваш запит текстом або поділіться номером телефону.",
+                    reply_markup=CONTACT_MARKUP,
+                )
+            return
+        command, arguments = "", []
         if text.startswith("/"):
-            command_token, *arguments = text.split()
-            command = command_token[1:].split("@", 1)[0].lower()
-            if command in {"start", "help"}:
-                if is_manager:
-                    _enqueue_manager_menu(chat_id, update_id, welcome=command == "start")
-                else:
-                    _enqueue_customer_menu(chat_id, update_id, welcome=command == "start")
-                return
+            token, *arguments = text.split()
+            command = token[1:].split("@", 1)[0].lower()
+        if command in {"start", "help"}:
+            menu = _enqueue_manager_menu if is_manager else _enqueue_customer_menu
+            menu(chat_id, update_id, welcome=command == "start")
+        elif is_manager:
+            _handle_manager_message(chat, update_id, text, command, arguments)
         else:
-            command = ""
-            arguments = []
-
-        if is_manager:
-            status = MANAGER_STATUS_LABELS.get(text)
-            if status:
-                rows = _list_by_status(status)
-                if not rows:
-                    _enqueue_reply(
-                        chat_id,
-                        update_id,
-                        "Заявок за цим статусом немає. Оберіть іншу дію в меню нижче.",
-                        reply_markup=MANAGER_MENU_MARKUP,
-                    )
-                else:
-                    list_text, list_markup = _build_order_list_reply(rows)
-                    _enqueue_reply(chat_id, update_id, list_text, reply_markup=list_markup)
-                return
-            if not text.startswith("/"):
-                _enqueue_reply(chat_id, update_id, "Оберіть дію з робочого меню.", reply_markup=MANAGER_MENU_MARKUP)
-                return
-
-        text_lower = text.lower()
-        if text_lower == "хочу консультацію":
-            lead = _create_bot_lead(user_id, username, full_name, BotLead.INTENT_CONSULT, text)
-            _enqueue_reply(chat_id, update_id, f"Дякуємо! Лід #{lead.id} на консультацію прийнято.")
-            return
-        if text == PICK_MODEL_LABEL:
-            _enqueue_reply(
-                chat_id,
-                update_id,
-                "Оберіть максимальну площу приміщення — покажу актуальні моделі в наявності.",
-                reply_markup=AREA_PICKER_MARKUP,
-            )
-            return
-        if text in AREA_OPTIONS:
-            max_area, label = AREA_OPTIONS[text]
-            _enqueue_area_selection(chat_id, update_id, label, max_area)
-            return
-        if text == CATALOG_LABEL:
-            _enqueue_catalog_link(
-                chat_id,
-                update_id,
-                page_path=reverse("catalog"),
-                text="Актуальний каталог кондиціонерів:",
-            )
-            return
-        if text == SERVICE_LABEL:
-            _enqueue_catalog_link(
-                chat_id,
-                update_id,
-                page_path=reverse("service"),
-                text="Монтаж, чистка, діагностика та ремонт кондиціонерів:",
-            )
-            return
-        if text == MAIN_MENU_LABEL:
-            _enqueue_customer_menu(chat_id, update_id)
-            return
-
-        if not text.startswith("/"):
-            return
-
-        if not is_manager:
-            _enqueue_reply(chat_id, update_id, "Команди доступні лише адміну.")
-            return
-
-        if command == "assign":
-            _handle_assign(chat_id, update_id, arguments)
-            return
-
-        if command == "new":
-            rows = _list_by_status(ORDER_STATUS_NEW)
-        elif command == "in_progress":
-            rows = _list_by_status(ORDER_STATUS_IN_PROGRESS)
-        elif command == "done":
-            rows = _list_by_status(ORDER_STATUS_DONE)
-        else:
-            _enqueue_reply(chat_id, update_id, "Доступні команди: /new, /in_progress, /done, /assign.")
-            return
-
-        if not rows:
-            _enqueue_reply(
-                chat_id,
-                update_id,
-                "Заявок за цим статусом немає. Оберіть іншу дію в меню нижче.",
-                reply_markup=MANAGER_MENU_MARKUP,
-            )
-            return
-
-        list_text, list_markup = _build_order_list_reply(rows)
-        _enqueue_reply(chat_id, update_id, list_text, reply_markup=list_markup)
+            _handle_customer_message(chat_id, update_id, sender, full_name, text)
 
 
 @csrf_exempt
@@ -445,7 +490,7 @@ def telegram_webhook(request, secret):
     expected_secret = settings.TELEGRAM_WEBHOOK_SECRET
     header_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     if not expected_secret or not (
-        constant_time_compare(header_secret, expected_secret) or constant_time_compare(secret, expected_secret)
+        constant_time_compare(header_secret, expected_secret) and constant_time_compare(secret, expected_secret)
     ):
         return HttpResponseForbidden("Invalid webhook secret.")
     if request.method != "POST":
@@ -466,12 +511,23 @@ def telegram_webhook(request, secret):
 
 @staff_member_required
 def manager_take_order(request, order_type, order_id):
-    """One-click "Взяти в роботу" for a manager opening a Telegram deep link.
-    Assigns the current staff user and redirects to the admin change page, so
-    inline callback_query handling is not required for this common action."""
+    """Confirm a new order before assigning it to the current manager."""
     model = ORDER_MODEL_MAP.get(order_type)
     if model is None:
         return HttpResponseBadRequest("Unknown order type.")
+    opts = model._meta
+    if not request.user.has_perm(f"{opts.app_label}.change_{opts.model_name}"):
+        raise PermissionDenied
+    if request.method == "POST":
+        with transaction.atomic():
+            order = get_object_or_404(model.objects.select_for_update(), id=order_id)
+            if order.status == ORDER_STATUS_NEW:
+                transition_order(
+                    order, ORDER_STATUS_IN_PROGRESS, manager=request.user, actor=request.user, source="telegram"
+                )
+            else:
+                messages.warning(request, f"Заявка вже має статус: {order.get_status_display()}.")
+        return redirect(_order_admin_url(order_type, order))
     order = get_object_or_404(model, id=order_id)
-    transition_order(order, ORDER_STATUS_IN_PROGRESS, manager=request.user, actor=request.user, source="telegram")
-    return redirect(_order_admin_url(order_type, order))
+    context = {**admin.site.each_context(request), "title": "Взяти в роботу", "order": order, "opts": opts}
+    return render(request, "admin/take_order.html", context)

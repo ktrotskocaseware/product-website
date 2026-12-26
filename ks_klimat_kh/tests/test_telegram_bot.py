@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -59,6 +60,7 @@ class TelegramBotWebhookTests(TestCase):
             reverse("telegram_webhook", kwargs={"secret": "secret123"}),
             data=payload,
             content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="secret123",
         )
 
     @patch("ks_klimat_kh.telegram_notify.request.urlopen")
@@ -196,9 +198,10 @@ class TelegramBotWebhookTests(TestCase):
             is_staff=True,
         )
         order = Order.objects.create(name="Guest", phone="+380500000004", place="Office")
+        manager.user_permissions.add(Permission.objects.get(codename="change_order", content_type__app_label="service"))
         self.client.force_login(manager)
 
-        response = self.client.get(reverse("manager_take_order", kwargs={"order_type": "home", "order_id": order.id}))
+        response = self.client.post(reverse("manager_take_order", kwargs={"order_type": "home", "order_id": order.id}))
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("admin:service_order_change", args=[order.id]), response.url)

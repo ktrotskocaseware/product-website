@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Взяти заявку №{{ order.pk }} в роботу?</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="submit" value="Взяти в роботу">
+</form>
+{% endblock %}

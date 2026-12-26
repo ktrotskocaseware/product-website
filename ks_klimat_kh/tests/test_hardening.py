@@ -199,8 +199,11 @@ class TelegramWebhookHardeningTests(TestCase):
             },
         }
         url = reverse("telegram_webhook", kwargs={"secret": "secret123"})
-        self.client.post(url, data=payload, content_type="application/json")
-        self.client.post(url, data=payload, content_type="application/json")
+        for _ in range(2):
+            response = self.client.post(
+                url, data=payload, content_type="application/json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="secret123"
+            )
+            self.assertEqual(response.status_code, 200)
         self.assertEqual(TelegramUpdate.objects.filter(update_id=42).count(), 1)
         self.assertEqual(NotificationOutbox.objects.filter(deduplication_key="telegram-reply:42").count(), 1)
 

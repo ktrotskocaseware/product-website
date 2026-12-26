@@ -103,17 +103,18 @@ class BotLeadAdmin(StaleEditProtectionMixin, admin.ModelAdmin):
         "telegram_user_id",
         "telegram_username",
         "full_name",
+        "phone",
         "status",
         "manager",
         "telegram_dialog_link",
     )
     list_filter = ("intent", "status", "manager", "created_at")
-    search_fields = ("telegram_username", "full_name", "message", "telegram_user_id")
+    search_fields = ("telegram_username", "full_name", "phone", "message", "telegram_user_id")
     list_editable = ("status", "manager")
     list_display_links = ("telegram_user_id",)
     readonly_fields = ("telegram_dialog_link",)
     fieldsets = (
-        ("Client", {"fields": ("telegram_user_id", "telegram_username", "telegram_dialog_link", "full_name")}),
+        ("Client", {"fields": ("telegram_user_id", "telegram_username", "telegram_dialog_link", "full_name", "phone")}),
         ("Request", {"fields": ("intent", "message")}),
         ("Workflow", {"fields": ("status", "manager")}),
     )
