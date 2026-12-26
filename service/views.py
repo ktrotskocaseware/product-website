@@ -4,9 +4,10 @@ from django.shortcuts import redirect, render
 
 from catalog.models import Company
 from company_info.models import CompanyInfo
-from ks_klimat_kh.lead_messages import build_order_confirmation_message
+from ks_klimat_kh.lead_messages import DUPLICATE_SUBMISSION_MESSAGE, build_order_confirmation_message
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip, rate_limited_response
 from ks_klimat_kh.seo import absolute_url, local_business_schema
+from ks_klimat_kh.submissions import SubmissionGuard
 from ks_klimat_kh.telegram_notify import notify_home_order, notify_service_order
 
 from .forms import OrderForm, ServiceOrderForm
@@ -24,7 +25,11 @@ def service(request):
             return rate_limited_response(request, limit)
         form = ServiceOrderForm(request.POST, services_queryset=services)
         if form.is_valid():
-            with transaction.atomic():
+            guard = SubmissionGuard(request, "service_order")
+            if not guard.acquire():
+                messages.info(request, DUPLICATE_SUBMISSION_MESSAGE)
+                return redirect("service")
+            with guard, transaction.atomic():
                 selected_services = list(form.cleaned_data["services"])
                 order = ServiceOrder.objects.create(
                     name=form.cleaned_data["name"],
@@ -77,7 +82,11 @@ def home(request):
             return rate_limited_response(request, limit)
         form = OrderForm(request.POST)
         if form.is_valid():
-            with transaction.atomic():
+            guard = SubmissionGuard(request, "home_order")
+            if not guard.acquire():
+                messages.info(request, DUPLICATE_SUBMISSION_MESSAGE)
+                return redirect("home")
+            with guard, transaction.atomic():
                 order = Order.objects.create(
                     name=form.cleaned_data["name"],
                     phone=form.cleaned_data["phone"],

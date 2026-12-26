@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static order_forms %}
 
 {% block address %}{{ contacts.address }}{% endblock %}
 {% block email %}{{ contacts.email }}{% endblock %}
@@ -179,6 +179,7 @@
         <div class="popup-content">
             <form method="post" action="{% url 'conditioner_detail' slug=conditioner.slug %}" id="order-form">
                 {% csrf_token %}
+                {% submission_token %}
                 <h2 id="order-form-title">
                     {% if conditioner.is_in_stock %}Замовлення кондиціонера{% else %}Запит на строк постачання{% endif %}
                 </h2>

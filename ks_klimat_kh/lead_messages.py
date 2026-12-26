@@ -4,6 +4,8 @@ from django.utils.html import format_html
 from company_info.models import CompanyInfo
 from ks_klimat_kh.context_processors import format_phone_for_display_and_tel
 
+DUPLICATE_SUBMISSION_MESSAGE = "Цю заявку ми вже отримали. Менеджер зв'яжеться з вами."
+
 
 def build_order_confirmation_message(order_id):
     """A concrete, non-generic confirmation shown after a successful order:

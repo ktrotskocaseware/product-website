@@ -76,6 +76,17 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
+    const orderForm = popupContainer.querySelector("form");
+    const submitButton = orderForm && orderForm.querySelector('button[type="submit"]');
+    if (submitButton) {
+        orderForm.addEventListener("submit", () => {
+            submitButton.disabled = true;
+        });
+        // A page restored from the back/forward cache keeps the disabled state.
+        window.addEventListener("pageshow", () => {
+            submitButton.disabled = false;
+        });
+    }
     if (popupContainer.classList.contains("is-open")) {
         openPopup();
     } else {

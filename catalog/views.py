@@ -7,10 +7,11 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from company_info.models import CompanyInfo
-from ks_klimat_kh.lead_messages import build_order_confirmation_message
+from ks_klimat_kh.lead_messages import DUPLICATE_SUBMISSION_MESSAGE, build_order_confirmation_message
 from ks_klimat_kh.query_params import clean_text, parse_positive_int
 from ks_klimat_kh.rate_limit import check_rate_limit, get_client_ip, rate_limited_response
 from ks_klimat_kh.seo import absolute_url, breadcrumb_schema, local_business_schema, product_schema
+from ks_klimat_kh.submissions import SubmissionGuard
 from ks_klimat_kh.telegram_notify import notify_conditioner_order
 
 from .forms import ConditionerOrderForm, ReviewForm
@@ -247,7 +248,11 @@ def conditioner_detail(request, slug):
             return rate_limited_response(request, limit)
         order_form = ConditionerOrderForm(request.POST, conditioner=conditioner)
         if order_form.is_valid():
-            with transaction.atomic():
+            guard = SubmissionGuard(request, "conditioner_order")
+            if not guard.acquire():
+                messages.info(request, DUPLICATE_SUBMISSION_MESSAGE)
+                return redirect("conditioner_detail", slug=conditioner.slug)
+            with guard, transaction.atomic():
                 order = order_form.save(commit=False)
                 order.conditioner = conditioner
                 order.source_page = request.path

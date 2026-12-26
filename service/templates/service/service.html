@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static order_forms %}
 
 {% block address %}
     {{ contacts.address }}
@@ -82,6 +82,7 @@
     <div class="popup-content">
         <form method="post" action="{% url 'service' %}" id="order-form">
             {% csrf_token %}
+            {% submission_token %}
             <h2 id="service-order-title">Замовити послугу</h2>
             {% if form.errors %}<div class="form-errors" role="alert" tabindex="-1">Перевірте поля форми.</div>{% endif %}
             {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
