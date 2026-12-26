@@ -12,37 +12,27 @@
 
 h1 {
     max-width: 1500px;
-    margin: 28px auto 18px;
+    margin: 8px auto 14px;
     padding: 0 22px;
     color: #0f172a;
-    font-size: 38px;
+    font-size: 32px;
     line-height: 1.15;
 }
 
 .catalog-filters {
     max-width: 1500px;
     margin: 0 auto 16px;
-    padding: 22px 24px 24px;
+    padding: 14px 16px;
     border: 1px solid #d8e2ef;
     border-radius: 16px;
     background: rgba(255, 255, 255, 0.96);
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 22px;
-}
-
-.filter-heading {
-    grid-column: 1 / -1;
-    display: inline-flex;
-    align-items: center;
+    grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+    align-items: start;
     gap: 12px;
-    color: #111827;
-    font-size: 22px;
-    font-weight: 700;
 }
 
-.filter-heading svg,
 .filter-control svg,
 .filter-submit svg,
 .reset-link svg {
@@ -58,7 +48,7 @@ h1 {
 
 .filter-control,
 .filter-range {
-    min-height: 52px;
+    min-height: 46px;
     border: 1px solid #d4dce8;
     border-radius: 9px;
     background: #fff;
@@ -81,10 +71,6 @@ h1 {
 
 .filter-control svg {
     color: #0d7fe1;
-}
-
-.filter-search {
-    grid-column: 1 / -1;
 }
 
 .catalog-filters input,
@@ -139,18 +125,20 @@ h1 {
 }
 
 .filter-more {
+    grid-column: 1 / 3;
+}
+
+.filter-more[open] {
     grid-column: 1 / -1;
-    border: 1px solid #d4dce8;
-    border-radius: 9px;
-    background: #fff;
-    padding: 4px 16px;
 }
 
 .filter-more-summary {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 48px;
+    width: fit-content;
+    min-height: 44px;
+    padding: 0 8px;
     cursor: pointer;
     color: #0d7fe1;
     font-weight: 600;
@@ -179,17 +167,17 @@ h1 {
 .filter-more-body {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 22px;
-    padding: 4px 0 14px;
+    gap: 12px;
+    padding: 4px 0 0;
 }
 
 .filter-actions {
-    grid-column: 1 / -1;
+    grid-column: 3 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    margin-top: 4px;
+    justify-content: flex-end;
+    gap: 12px;
 }
 
 button[type="submit"],
@@ -198,8 +186,8 @@ button[type="submit"],
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 50px;
-    padding: 12px 32px;
+    min-height: 44px;
+    padding: 10px 24px;
     border: none;
     border-radius: 8px;
     background: linear-gradient(135deg, #0d7fe1, #2563eb);
@@ -229,8 +217,8 @@ button[type="submit"]:disabled {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 50px;
-    padding: 12px 26px;
+    min-height: 44px;
+    padding: 10px 20px;
     border: 1px solid #d4dce8;
     border-radius: 8px;
     color: #0d7fe1;
@@ -379,13 +367,8 @@ button[type="submit"]:disabled {
 
 .conditioner-price {
     color: #0f172a !important;
+    font-size: 20px !important;
     font-weight: 700;
-}
-
-.price-original {
-    color: #64748b;
-    font-weight: 400;
-    font-size: 0.9em;
 }
 
 .stock {
@@ -427,6 +410,11 @@ button[type="submit"]:disabled {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .filter-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
     .conditioner-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -434,25 +422,35 @@ button[type="submit"]:disabled {
 
 @media (max-width: 700px) {
     h1 {
-        font-size: 30px;
+        font-size: 24px;
         padding: 0 16px;
     }
 
     .catalog-filters {
         margin-right: 16px;
         margin-left: 16px;
-        padding: 18px;
-        grid-template-columns: 1fr;
+        padding: 12px;
+        gap: 8px;
     }
 
-    .filter-actions {
-        flex-direction: column;
-        align-items: stretch;
+    .filter-search,
+    .filter-sort,
+    .filter-more {
+        grid-column: 1 / -1;
     }
 
-    .filter-submit,
-    .reset-link {
-        width: 100%;
+    .filter-control {
+        padding: 0 10px;
+        gap: 8px;
+    }
+
+    /* Two selects share a row here, so the text needs the room of the icon. */
+    .filter-control:not(.filter-search):not(.filter-sort) svg {
+        display: none;
+    }
+
+    .filter-submit {
+        flex: 1;
     }
 
     .filter-more-body {
